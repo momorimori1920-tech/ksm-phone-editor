@@ -291,3 +291,24 @@ button,
 .tbar button {
   padding: 0 16px;
 }
+
+/* 테스트 플레이 */
+#game {
+  padding: 0;
+  gap: 0;
+  background: #000;
+  overflow: hidden;
+}
+#gameCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+}
+.gamebar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 6px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--panel);
+}

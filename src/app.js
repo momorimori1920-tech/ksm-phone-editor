@@ -1,5 +1,6 @@
 import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes, writePaths, floatText } from "./kson.js";
 import { measureStarts, pulseToSeconds, secondsToPulse, snap } from "./timing.js";
+import { paintGame } from "./game.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ let redo = [];
 
 // ---------------------------------------------------------------- screens
 function show(id) {
-  for (const s of ["home", "form", "editor", "store", "meta"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["home", "form", "editor", "store", "meta", "game"]) $(s).classList.toggle("hidden", s !== id);
   if (id === "editor") requestAnimationFrame(resize);
   if (id === "home") refreshResume();
   if (id === "store") refreshStore();
@@ -1338,12 +1339,15 @@ function soundEvents() {
 }
 function stopPlay() {
   if (!player) return;
+  const game = player.game;
   player.audio.pause();
   cancelAnimationFrame(player.raf);
   player = null;
   $("playBtn").textContent = "재생";
+  if (game) show("editor");
 }
-async function startPlay() {
+let gameVisible = 2880; // pulses ahead shown in 테스트 플레이 (HS −/+)
+async function startPlay(game = false) {
   // a resumed or file-opened chart has no audio on this device: server charts and new charts do
   if (!doc.audioUrl) return toast("음원 없음");
   actx ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -1354,8 +1358,17 @@ async function startPlay() {
   audio.currentTime = Math.max(0, startT + offset);
   const events = soundEvents().filter((e) => e.t >= startT - 0.01);
   for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
-  player = { audio, raf: 0, events, next: 0 };
+  player = { audio, raf: 0, events, next: 0, game };
   $("playBtn").textContent = "정지";
+  if (game) show("game");
+  const gc = $("gameCanvas");
+  const gctx = gc.getContext("2d");
+  const fitGame = () => {
+    const r = gc.getBoundingClientRect();
+    gc.width = Math.round(r.width * dpr);
+    gc.height = Math.round(r.height * dpr);
+  };
+  if (game) requestAnimationFrame(fitGame);
   const tick = () => {
     if (!player) return;
     const t = Math.max(0, audio.currentTime - offset);
@@ -1373,7 +1386,18 @@ async function startPlay() {
         src.start();
       });
     }
-    paint();
+    if (player.game) {
+      const r = gc.getBoundingClientRect();
+      if (gc.width !== Math.round(r.width * dpr)) fitGame();
+      gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintGame(gctx, r.width, r.height, {
+        notes: doc.notes,
+        lasers: doc.lasers,
+        scroll: view.scroll,
+        visible: gameVisible,
+        measures: measureStarts(doc.obj, view.scroll + gameVisible),
+      });
+    } else paint();
     player.raf = requestAnimationFrame(tick);
   };
   audio.onended = stopPlay;
@@ -1382,6 +1406,14 @@ async function startPlay() {
     toast("음원 없음");
   });
 }
+$("testPlayBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  if (player) stopPlay();
+  startPlay(true);
+};
+$("gameStop").onclick = () => stopPlay();
+$("hsUp").onclick = () => (gameVisible = Math.max(480, gameVisible / 1.25));
+$("hsDown").onclick = () => (gameVisible = Math.min(15360, gameVisible * 1.25));
 $("playBtn").onclick = () => {
   $("menu").classList.add("hidden");
   if (player) stopPlay();

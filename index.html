@@ -89,6 +89,16 @@
       </div>
     </section>
 
+    <!-- 테스트 플레이 -->
+    <section id="game" class="screen hidden">
+      <canvas id="gameCanvas"></canvas>
+      <nav class="gamebar">
+        <button id="gameStop">정지</button>
+        <button id="hsDown">HS −</button>
+        <button id="hsUp">HS +</button>
+      </nav>
+    </section>
+
     <!-- editor -->
     <section id="editor" class="screen hidden">
       <canvas id="chart"></canvas>
@@ -122,6 +132,7 @@
       </nav>
       <div id="menu" class="sheet hidden">
         <button id="playBtn">재생</button>
+        <button id="testPlayBtn">테스트 플레이</button>
         <button id="stopTool"><i class="ico t14"></i> 화면 정지</button>
         <button id="speedTool">채보 속도</button>
         <button id="metaBtn">채보 설정</button>
