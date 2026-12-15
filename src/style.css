@@ -135,13 +135,14 @@ button,
 }
 #chart {
   flex: 1;
+  min-height: 0;
   width: 100%;
   touch-action: none;
   display: block;
 }
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 6px;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--panel);
@@ -151,6 +152,8 @@ button,
   min-height: 52px;
   padding: 0;
   font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .tool[data-tool="fx"].on {
   background: var(--fx);
@@ -213,4 +216,34 @@ button,
 }
 .card .row {
   margin-top: 0;
+}
+
+/* knobs */
+.tool.kl.on {
+  background: #3fb7ff;
+  color: #001a2a;
+}
+.tool.kr.on {
+  background: #ff4fa3;
+  color: #2a0016;
+}
+.kbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 8px 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.kbar button {
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+}
+.kbar button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.kbar button:disabled {
+  opacity: 0.4;
 }

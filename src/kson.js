@@ -152,3 +152,104 @@ export function canPlace(lane, y, l) {
     return y <= nEnd && n.y <= end;
   });
 }
+
+// ---- lasers (knobs) ---------------------------------------------------------------------------
+// note.laser[side][i] = [y, [[ry, v | [v, vf], curve?], ...], w?]   (w = 2: wide "레인 이탈" LASER)
+// Sections keep their source text; only sections touched in the editor (dirty) are re-serialized.
+
+/** Elements of the array starting at s[start] === '[': [{ start, end }] */
+function elements(s, start) {
+  const out = [];
+  let i = skipWs(s, start + 1);
+  if (s[i] === "]") return out;
+  for (;;) {
+    const a = skipWs(s, i);
+    const b = skipValue(s, a);
+    out.push({ start: a, end: b });
+    i = skipWs(s, b);
+    if (s[i] === ",") {
+      i++;
+      continue;
+    }
+    return out;
+  }
+}
+
+function noteLaserSpan(s) {
+  const root = skipWs(s, 0);
+  const note = members(s, root).list.find((m) => m.key === "note");
+  if (!note) return null;
+  return members(s, note.valueStart).list.find((m) => m.key === "laser") ?? null;
+}
+
+/** [[section...], [section...]] with section = { y, w, pts: [{ ry, v, vf?, curve? }], src, dirty } */
+export function readLasers(text) {
+  const s = text.replace(/^﻿/, "");
+  const out = [[], []];
+  const span = noteLaserSpan(s);
+  if (!span) return out;
+  elements(s, span.valueStart).slice(0, 2).forEach((side, k) => {
+    for (const el of elements(s, side.start)) {
+      const src = s.slice(el.start, el.end);
+      const [y, pts, w] = JSON.parse(src);
+      out[k].push({
+        y,
+        w: w === 2 ? 2 : 1,
+        pts: pts.map(([ry, v, curve]) => {
+          const p = Array.isArray(v) ? { ry, v: v[0], vf: v[1] } : { ry, v };
+          if (curve) p.curve = curve;
+          return p;
+        }),
+        src,
+        dirty: false,
+      });
+    }
+  });
+  return out;
+}
+
+const f1 = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(+x.toFixed(6)));
+
+export function sectionText(sec) {
+  const pts = sec.pts.map((p) => {
+    const v = p.vf !== undefined && p.vf !== p.v ? `[${f1(p.v)},${f1(p.vf)}]` : f1(p.v);
+    const curve = p.curve ? `,[${f1(p.curve[0])},${f1(p.curve[1])}]` : "";
+    return `[${p.ry},${v}${curve}]`;
+  });
+  return `[${sec.y},[${pts.join(",")}]${sec.w === 2 ? ",2" : ""}]`;
+}
+
+/** A section KSM can read: 2+ points, or a single slam point. */
+export function validSection(sec) {
+  return sec.pts.length >= 2 || (sec.pts.length === 1 && sec.pts[0].vf !== undefined && sec.pts[0].vf !== sec.pts[0].v);
+}
+
+/** Write lasers back; returns the text unchanged when nothing was touched. */
+export function writeLasers(text, lasers) {
+  const touched = lasers.some((side) => side.some((sec) => sec.dirty || !sec.src));
+  const before = readLasers(text);
+  const sameCount = before[0].length === lasers[0].length && before[1].length === lasers[1].length;
+  if (!touched && sameCount) return text;
+  const bom = text.startsWith("﻿") ? "﻿" : "";
+  let s = bom ? text.slice(1) : text;
+  const value = `[${lasers
+    .map((side) =>
+      `[${side
+        .filter(validSection)
+        .sort((a, b) => a.y - b.y)
+        .map((sec) => (sec.dirty || !sec.src ? sectionText(sec) : sec.src))
+        .join(",")}]`,
+    )
+    .join(",")}]`;
+  const root = skipWs(s, 0);
+  let note = members(s, root).list.find((m) => m.key === "note");
+  if (!note) {
+    s = setMember(s, root, "note", "{}");
+    note = members(s, root).list.find((m) => m.key === "note");
+  }
+  s = setMember(s, note.valueStart, "laser", value);
+  return bom + s;
+}
+
+/** Absolute pulse where a section ends. */
+export const sectionEnd = (sec) => sec.y + (sec.pts.at(-1)?.ry ?? 0);

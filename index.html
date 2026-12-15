@@ -64,9 +64,16 @@
     <!-- editor -->
     <section id="editor" class="screen hidden">
       <canvas id="chart"></canvas>
+      <div id="kbar" class="kbar hidden">
+        <button id="kEnd">구간 끝</button>
+        <button id="kWide">레인 이탈</button>
+        <button id="kGrid">5칸</button>
+      </div>
       <nav class="toolbar">
         <button data-tool="bt" class="tool on">BT</button>
         <button data-tool="fx" class="tool">FX</button>
+        <button data-tool="knobL" class="tool kl" aria-label="왼쪽(파랑) LASER">L</button>
+        <button data-tool="knobR" class="tool kr" aria-label="오른쪽(빨강) LASER">R</button>
         <button data-tool="erase" class="tool">지우개</button>
         <button id="gridBtn" class="tool">1/16</button>
         <button id="undoBtn" class="tool icon" aria-label="실행 취소">↶</button>

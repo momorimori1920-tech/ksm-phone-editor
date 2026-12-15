@@ -1,4 +1,4 @@
-import { MEASURE, canPlace, newKson, readNotes, writeNotes } from "./kson.js";
+import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeLasers, writeNotes } from "./kson.js";
 import { measureStarts, secondsToPulse, snap } from "./timing.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
@@ -10,7 +10,9 @@ const MOVE_PX = 10;
 
 // ---------------------------------------------------------------- state
 let doc = null; // { text, obj, notes, name, audioName, durationPulses, remote?: { sid, name } }
-const view = { scroll: 0, zoom: 0.25, grid: 16, tool: "bt" }; // scroll: pulse at the judge line; zoom: px per pulse
+const view = { scroll: 0, zoom: 0.25, grid: 16, tool: "bt", kgrid: 5 }; // scroll: pulse at the judge line; zoom: px per pulse
+let active = null; // knob section being drawn: { side, sec }
+const KGRIDS = [5, 9, 51];
 let undo = [];
 let redo = [];
 
@@ -51,6 +53,7 @@ function persist() {
       at: Date.now(),
       text: doc.text,
       notes: doc.notes,
+      lasers: doc.lasers,
       name: doc.name,
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
@@ -90,13 +93,14 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, remote, keepView }) {
+function openDoc({ id, text, notes, lasers, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   doc = {
     id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     text,
     obj,
     notes: notes ?? readNotes(obj),
+    lasers: lasers ?? readLasers(text),
     name,
     audioName,
     durationPulses,
@@ -104,6 +108,7 @@ function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, re
   };
   undo = [];
   redo = [];
+  active = null;
   if (!keepView) view.scroll = 0;
   show("editor");
   persist();
@@ -273,7 +278,14 @@ $("formMake").onclick = () => {
 
 // ---------------------------------------------------------------- editing
 function snapshot() {
-  return JSON.stringify(doc.notes);
+  return JSON.stringify({ notes: doc.notes, lasers: doc.lasers });
+}
+function restore(snap) {
+  const o = JSON.parse(snap);
+  doc.notes = o.notes;
+  doc.lasers = o.lasers;
+  active = null;
+  refreshKbar();
 }
 function commit(before) {
   undo.push(before);
@@ -285,14 +297,14 @@ function commit(before) {
 $("undoBtn").onclick = () => {
   if (!undo.length) return;
   redo.push(snapshot());
-  doc.notes = JSON.parse(undo.pop());
+  restore(undo.pop());
   persist();
   draw();
 };
 $("redoBtn").onclick = () => {
   if (!redo.length) return;
   undo.push(snapshot());
-  doc.notes = JSON.parse(redo.pop());
+  restore(redo.pop());
   $("menu").classList.add("hidden");
   persist();
   draw();
@@ -301,7 +313,9 @@ $("redoBtn").onclick = () => {
 for (const b of document.querySelectorAll(".tool[data-tool]")) {
   b.onclick = () => {
     view.tool = b.dataset.tool;
+    finishActive();
     for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x === b);
+    refreshKbar();
     persist();
     draw();
   };
@@ -319,8 +333,10 @@ $("homeBtn").onclick = () => {
   show("home");
 };
 $("saveBtn").onclick = async () => {
-  doc.text = writeNotes(doc.text, doc.notes);
+  finishActive();
+  doc.text = writeLasers(writeNotes(doc.text, doc.notes), doc.lasers);
   doc.obj = JSON.parse(doc.text.replace(/^﻿/, ""));
+  doc.lasers = readLasers(doc.text);
   if (doc.remote) {
     $("menu").classList.add("hidden");
     persist();
@@ -366,6 +382,7 @@ const yToPulse = (y) => view.scroll + (H - JUDGE_FROM_BOTTOM - y) / view.zoom;
 function chartEnd() {
   let last = 0;
   for (const lane of [...doc.notes.bt, ...doc.notes.fx]) for (const n of lane) last = Math.max(last, n.y + n.l);
+  for (const side of doc.lasers) for (const sec of side) last = Math.max(last, sectionEnd(sec));
   return Math.max(last, doc.durationPulses || 0) + MEASURE * 8;
 }
 
@@ -378,6 +395,7 @@ function resize() {
   canvas.height = Math.round(H * dpr);
   $("gridBtn").textContent = `1/${view.grid}`;
   for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x.dataset.tool === view.tool);
+  refreshKbar();
   draw();
 }
 window.addEventListener("resize", () => doc && !$("editor").classList.contains("hidden") && resize());
@@ -447,6 +465,8 @@ function paint() {
     ctx.fillStyle = "rgba(0,0,0,0.5)";
     ctx.fillRect(left, 0, laneW * 4, yEnd);
   }
+
+  paintLasers();
 
   // FX under BT
   const CHIP = 9;
@@ -547,7 +567,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const x = e.clientX - rect.left;
   const y = e.clientY - rect.top;
   gesture = { mode: "pending", x0: e.clientX, y0: e.clientY, x, y, scroll0: view.scroll, t0: performance.now() };
-  if (view.tool !== "erase") {
+  if (view.tool === "bt" || view.tool === "fx") {
     gesture.timer = setTimeout(() => startLong(x, y), LONG_PRESS_MS);
   }
   velocity = 0;
@@ -646,6 +666,11 @@ canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
 
 function tap(x, y) {
+  if (view.tool === "knobL" || view.tool === "knobR") return tapKnob(view.tool === "knobL" ? 0 : 1, x, y);
+  if (view.tool === "erase") {
+    const lh = laserAt(x, y);
+    if (lh) return eraseLaserPoint(lh);
+  }
   const before = snapshot();
   const hit = noteAt(x, y);
   if (view.tool === "erase" || (hit && hit.kind === view.tool)) {
@@ -664,6 +689,191 @@ function tap(x, y) {
   lane.sort((a, b) => a.y - b.y);
   commit(before);
 }
+
+// ---------------------------------------------------------------- knobs (LASER)
+const KNOB_COLOR = ["#3fb7ff", "#ff4fa3"];
+
+// Wide (레인 이탈) sections are shown on the same scale as normal ones, marked "×2":
+// at true scale half of their range would be off a phone screen and could not be tapped.
+function knobGeom() {
+  const { left, laneW } = lanesBox();
+  return { x0: left, width: laneW * 4 };
+}
+const kx = (v, w) => {
+  const g = knobGeom(w);
+  return g.x0 + v * g.width;
+};
+function vAt(x, w) {
+  const g = knobGeom(w);
+  const n = view.kgrid - 1;
+  const v = Math.min(1, Math.max(0, (x - g.x0) / g.width));
+  return Math.round(v * n) / n;
+}
+
+function paintLasers() {
+  const top = yToPulse(-20);
+  const bottom = yToPulse(H + 20);
+  const { laneW } = lanesBox();
+  const knobTool = view.tool === "knobL" || view.tool === "knobR";
+  doc.lasers.forEach((side, k) => {
+    for (const sec of side) {
+      if (sec.y > top || sectionEnd(sec) < bottom) continue;
+      ctx.globalAlpha = knobTool && view.tool !== (k ? "knobR" : "knobL") ? 0.25 : 0.55;
+      ctx.strokeStyle = KNOB_COLOR[k];
+      ctx.lineWidth = Math.max(6, laneW * 0.32);
+      ctx.lineJoin = "miter";
+      ctx.beginPath();
+      sec.pts.forEach((p, i) => {
+        const y = pulseToY(sec.y + p.ry);
+        if (i === 0) ctx.moveTo(kx(p.v, sec.w), y);
+        else ctx.lineTo(kx(p.v, sec.w), y);
+        if (p.vf !== undefined && p.vf !== p.v) ctx.lineTo(kx(p.vf, sec.w), y);
+      });
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (sec.w === 2) {
+        const p0 = sec.pts[0];
+        ctx.fillStyle = KNOB_COLOR[k];
+        ctx.font = "bold 11px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText("×2", kx(p0.v, 2), pulseToY(sec.y) + 8);
+      }
+      if (knobTool) {
+        const on = active?.sec === sec;
+        ctx.fillStyle = on ? "#ffffff" : KNOB_COLOR[k];
+        for (const p of sec.pts) {
+          const y = pulseToY(sec.y + p.ry);
+          for (const v of p.vf !== undefined && p.vf !== p.v ? [p.v, p.vf] : [p.v]) {
+            ctx.beginPath();
+            ctx.arc(kx(v, sec.w), y, on ? 5 : 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+  });
+}
+
+/** Knob point under the finger (side = 0/1 to limit, undefined = both). */
+function laserAt(x, y, only) {
+  let best = null;
+  doc.lasers.forEach((side, k) => {
+    if (only !== undefined && k !== only) return;
+    for (const sec of side) {
+      sec.pts.forEach((p, idx) => {
+        const py = pulseToY(sec.y + p.ry);
+        for (const v of p.vf !== undefined ? [p.v, p.vf] : [p.v]) {
+          const d = Math.hypot(kx(v, sec.w) - x, py - y);
+          if (d < 20 && (!best || d < best.d)) best = { d, side: k, sec, idx };
+        }
+      });
+    }
+  });
+  return best;
+}
+
+function dropSection(side, sec) {
+  const arr = doc.lasers[side];
+  const i = arr.indexOf(sec);
+  if (i >= 0) arr.splice(i, 1);
+  if (active?.sec === sec) active = null;
+}
+
+/** Leave the section being drawn; a lone non-slam point is not a valid LASER, so it goes. */
+function finishActive() {
+  if (active && !validSection(active.sec)) dropSection(active.side, active.sec);
+  active = null;
+  refreshKbar();
+}
+
+function eraseLaserPoint({ side, sec, idx }) {
+  const before = snapshot();
+  if (idx === 0 && sec.pts.length > 1) {
+    const shift = sec.pts[1].ry;
+    sec.pts.shift();
+    sec.y += shift;
+    for (const p of sec.pts) p.ry -= shift;
+  } else {
+    sec.pts.splice(idx, 1);
+  }
+  sec.dirty = true;
+  if (!validSection(sec)) dropSection(side, sec);
+  refreshKbar();
+  commit(before);
+}
+
+function tapKnob(side, x, y) {
+  const measures = measureStarts(doc.obj, chartEnd());
+  const py = snap(measures, yToPulse(y), view.grid);
+  const before = snapshot();
+  if (active && active.side !== side) finishActive();
+  if (active) {
+    const sec = active.sec;
+    const last = sec.pts.at(-1);
+    const endY = sectionEnd(sec);
+    const v = vAt(x, sec.w);
+    if (py > endY) {
+      // LASER sections may not overlap
+      if (doc.lasers[side].some((o) => o !== sec && o.y > sec.y && o.y <= py)) return toast("겹칩니다");
+      sec.pts.push({ ry: py - sec.y, v });
+    } else if (py === endY) {
+      // same height again: 직각 LASER (slam) to the new position
+      if (v === last.v) {
+        if (last.vf === undefined) return;
+        delete last.vf;
+      } else last.vf = v;
+    } else return;
+    sec.dirty = true;
+    commit(before);
+    return;
+  }
+  const hit = laserAt(x, y, side);
+  if (hit) {
+    active = { side, sec: hit.sec };
+    refreshKbar();
+    draw();
+    return;
+  }
+  if (doc.lasers[side].some((o) => py >= o.y && py <= sectionEnd(o))) return toast("겹칩니다");
+  const sec = { y: py, w: 1, pts: [{ ry: 0, v: vAt(x, 1) }], src: null, dirty: true };
+  doc.lasers[side].push(sec);
+  doc.lasers[side].sort((a, b) => a.y - b.y);
+  active = { side, sec };
+  refreshKbar();
+  commit(before);
+}
+
+function refreshKbar() {
+  const knob = view.tool === "knobL" || view.tool === "knobR";
+  if ($("kbar").classList.contains("hidden") === knob) {
+    $("kbar").classList.toggle("hidden", !knob);
+    if (doc) requestAnimationFrame(resize);
+  }
+  $("kEnd").disabled = !active;
+  $("kWide").disabled = !active;
+  $("kWide").classList.toggle("on", active?.sec.w === 2);
+  $("kGrid").textContent = `${view.kgrid}칸`;
+}
+$("kEnd").onclick = () => {
+  finishActive();
+  draw();
+};
+$("kWide").onclick = () => {
+  if (!active) return;
+  const before = snapshot();
+  active.sec.w = active.sec.w === 2 ? 1 : 2;
+  active.sec.dirty = true;
+  const keep = active;
+  commit(before);
+  active = keep;
+  refreshKbar();
+};
+$("kGrid").onclick = () => {
+  view.kgrid = KGRIDS[(KGRIDS.indexOf(view.kgrid) + 1) % KGRIDS.length];
+  refreshKbar();
+  persist();
+};
 
 // gentle momentum after a scroll swipe
 let velocity = 0;
