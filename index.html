@@ -109,6 +109,8 @@
         <button id="sDel">삭제</button>
         <button id="sMirror">좌우 반전</button>
         <button id="sRandom">랜덤 배치</button>
+        <button id="sBlank">공백 삽입</button>
+        <button id="sCutTime">선택 범위 삭제</button>
         <button id="sUp" aria-label="선택 노트를 이동 ↑">↑</button>
         <button id="sDown" aria-label="선택 노트를 이동 ↓">↓</button>
       </div>
@@ -144,9 +146,15 @@
         <button id="undoBtn" class="tool icon" aria-label="실행 취소">↶</button>
         <button id="menuBtn" class="tool icon" aria-label="메뉴">≡</button>
       </nav>
-      <div id="menu" class="sheet hidden">
+      <div id="menu" class="sheet menu hidden">
+        <h3>재생</h3>
         <button id="playBtn">재생</button>
         <button id="testPlayBtn">테스트 플레이</button>
+        <button id="halfBtn">저속 재생(50%)</button>
+        <button id="loopBtn">루프 재생</button>
+        <button id="tickBtn">ASSIST TICK</button>
+        <button id="volBtn">재생 볼륨</button>
+        <h3>편집</h3>
         <button id="stopTool"><i class="ico t14"></i> 화면 정지</button>
         <button id="speedTool">채보 속도</button>
         <button id="camTool">카메라</button>
@@ -154,9 +162,15 @@
         <button id="slamTool">직각음</button>
         <button id="fxSeTool">칩 FX 효과음</button>
         <button id="aeTool">오디오 이펙트</button>
-        <button id="metaBtn">채보 설정</button>
-        <button id="saveBtn">저장</button>
         <button id="redoBtn">다시 실행</button>
+        <h3>보기</h3>
+        <button id="zoomResetBtn">줌 초기화</button>
+        <button id="laserInvertBtn">LASER 색상 반전</button>
+        <h3>파일</h3>
+        <button id="metaBtn">채보 설정</button>
+        <button id="previewBtn">미리듣기 시작 위치를 커서 시간으로 설정</button>
+        <button id="saveBtn">저장</button>
+        <button id="saveAsBtn">다른 이름으로 저장</button>
         <button id="homeBtn">처음 화면</button>
         <button id="menuClose" class="ghost">닫기</button>
       </div>

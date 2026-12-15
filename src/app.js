@@ -924,6 +924,7 @@ function setAbs(sec, pts) {
 
 function strokeKnob(k, pts, alpha) {
   const { laneW } = lanesBox();
+  if (view.laserInvert) k = 1 - k;
   const hw = Math.max(4, laneW * 0.45) / 2;
   ctx.globalAlpha = alpha;
   ctx.fillStyle = KNOB_COLOR[k];
@@ -1210,7 +1211,7 @@ function refreshKbar() {
     if (doc) requestAnimationFrame(resize);
   }
   if (!sel) selection = null;
-  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sUp").disabled = $("sDown").disabled =
+  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sBlank").disabled = $("sCutTime").disabled = $("sUp").disabled = $("sDown").disabled =
     !(selection && selection.b > selection.a);
   $("sPaste").disabled = !(selection && clipboard);
   const knob = knobSide() >= 0;
@@ -1377,6 +1378,7 @@ function stopPlay() {
   $("playBtn").textContent = "재생";
   if (game) show("editor");
 }
+const playOpt = { half: false, loop: false, tick: false, vol: 1 };
 let gameVisible = 2880; // pulses ahead shown in 테스트 플레이 (HS −/+)
 async function startPlay(game = false) {
   // a resumed or file-opened chart has no audio on this device: server charts and new charts do
@@ -1394,7 +1396,16 @@ async function startPlay(game = false) {
     audio.load();
   });
   audio.currentTime = Math.max(0, startT + offset);
-  const events = soundEvents().filter((e) => e.t >= startT - 0.01);
+  audio.playbackRate = playOpt.half ? 0.5 : 1;
+  audio.preservesPitch = true;
+  audio.volume = playOpt.vol;
+  // 루프 재생: the selected range (선택 도구) or, without one, from the start position to 4 measures later
+  const loopA = selection && selection.b > selection.a ? selection.a : view.scroll;
+  const loopB = selection && selection.b > selection.a ? selection.b : view.scroll + MEASURE * 4;
+  const tickEv = playOpt.tick
+    ? [...doc.notes.bt.flat(), ...doc.notes.fx.flat()].map((n) => ({ y: n.y, url: "skin/se/tick.wav", vol: 0.6, t: pulseToSeconds(doc.obj, n.y) }))
+    : [];
+  const events = [...soundEvents(), ...tickEv].filter((e) => e.t >= startT - 0.01).sort((a, b) => a.t - b.t);
   for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
   player = { audio, raf: 0, events, next: 0, game };
   $("playBtn").textContent = "정지";
@@ -1409,7 +1420,14 @@ async function startPlay(game = false) {
   if (game) requestAnimationFrame(fitGame);
   const tick = () => {
     if (!player) return;
-    const t = Math.max(0, audio.currentTime - offset);
+    let t = Math.max(0, audio.currentTime - offset);
+    if (playOpt.loop && secondsToPulse(doc.obj, t) >= loopB) {
+      const ta = pulseToSeconds(doc.obj, loopA);
+      audio.currentTime = ta + offset;
+      t = ta;
+      player.next = events.findIndex((e) => e.t >= ta - 0.01);
+      if (player.next < 0) player.next = events.length;
+    }
     view.scroll = Math.max(0, secondsToPulse(doc.obj, t));
     while (player.next < events.length && events[player.next].t <= t + 0.01) {
       const e = events[player.next++];
@@ -1455,6 +1473,48 @@ $("testPlayBtn").onclick = () => {
 $("gameStop").onclick = () => stopPlay();
 $("hsUp").onclick = () => (gameVisible = Math.max(480, gameVisible / 1.25));
 $("hsDown").onclick = () => (gameVisible = Math.min(15360, gameVisible * 1.25));
+function toggleOpt(id, key) {
+  playOpt[key] = !playOpt[key];
+  $(id).classList.toggle("on", playOpt[key]);
+}
+$("halfBtn").onclick = () => toggleOpt("halfBtn", "half");
+$("loopBtn").onclick = () => toggleOpt("loopBtn", "loop");
+$("tickBtn").onclick = () => toggleOpt("tickBtn", "tick");
+$("volBtn").onclick = () => {
+  const a = prompt("재생 볼륨 (%)", String(Math.round(playOpt.vol * 100)));
+  const v = Number(a);
+  if (a !== null && v >= 0 && v <= 100) playOpt.vol = v / 100;
+};
+$("zoomResetBtn").onclick = () => {
+  view.zoom = 0.25;
+  $("menu").classList.add("hidden");
+  persist();
+  draw();
+};
+$("laserInvertBtn").onclick = () => {
+  view.laserInvert = !view.laserInvert;
+  $("laserInvertBtn").classList.toggle("on", view.laserInvert);
+  persist();
+  draw();
+};
+$("previewBtn").onclick = () => {
+  const ms = Math.round(pulseToSeconds(doc.obj, view.scroll) * 1000);
+  doc.text = writePaths(doc.text, [[["audio", "bgm", "preview", "offset"], String(ms)]]);
+  const keep = { beat: doc.obj.beat, camera: doc.obj.camera, editor: doc.obj.editor, audio: doc.obj.audio };
+  doc.obj = JSON.parse(doc.text.replace(/^\uFEFF/, ""));
+  Object.assign(doc.obj, keep);
+  ((doc.obj.audio.bgm ??= {}).preview ??= {}).offset = ms;
+  $("menu").classList.add("hidden");
+  persist();
+  toast(`${ms} ms`);
+};
+$("saveAsBtn").onclick = () => {
+  const a = prompt("다른 이름으로 저장", doc.name);
+  if (!a || !a.trim()) return;
+  doc.name = a.trim().endsWith(".kson") ? a.trim() : `${a.trim()}.kson`;
+  if (doc.remote) doc.remote = { ...doc.remote, name: doc.name };
+  $("saveBtn").click();
+};
 $("playBtn").onclick = () => {
   $("menu").classList.add("hidden");
   if (player) stopPlay();
@@ -1686,6 +1746,64 @@ $("sRandom").onclick = () => {
     );
   }
   commit(before);
+};
+// 공백 삽입 / 선택 범위 삭제: insert empty time at the range start (as long as the range) or remove the
+// range and pull everything after it back. Whole measures only, so 박자 changes stay on their measures.
+function measureAlign() {
+  const ms = measureStarts(doc.obj, Math.max(chartEnd(), selection.b + MEASURE));
+  const ia = ms.findIndex((m) => m.pulse === selection.a);
+  const ib = ms.findIndex((m) => m.pulse === selection.b);
+  return ia >= 0 && ib > ia ? { ia, count: ib - ia } : null;
+}
+function shiftAll(at, delta, measuresDelta, fromMeasure) {
+  const sh = (y) => (y >= at ? y + delta : y);
+  for (const kind of ["bt", "fx"])
+    doc.notes[kind] = doc.notes[kind].map((lane) =>
+      lane.map((n) => (n.y < at && n.y + n.l > at ? { y: n.y, l: Math.max(0, n.l + delta) } : { y: sh(n.y), l: n.l })),
+    );
+  for (const side of doc.lasers)
+    for (const sec of side) {
+      const pts = absPts(sec).map((p) => ({ ...p, y: sh(p.y) }));
+      setAbs(sec, pts);
+    }
+  const b = beatOf();
+  b.bpm = b.bpm.map(([y, v]) => [y === 0 ? 0 : sh(y), v]);
+  b.time_sig = b.time_sig.map(([i, sig]) => [i >= fromMeasure && i !== 0 ? i + measuresDelta : i, sig]);
+  if (Array.isArray(b.stop)) b.stop = b.stop.map(([y, l]) => [sh(y), l]);
+  if (Array.isArray(b.scroll_speed)) b.scroll_speed = b.scroll_speed.map(([y, ...r]) => [y === 0 ? 0 : sh(y), ...r]);
+  doc.beatDirty = true;
+  const shItem = (e) => (Array.isArray(e) ? [sh(e[0]), ...e.slice(1)] : sh(e));
+  for (const key of Object.keys(CAM_PATH)) {
+    const v = getObjPath(doc.obj, CAM_PATH[key]);
+    if (v == null) continue;
+    if (Array.isArray(v)) setObjPath(doc.obj, CAM_PATH[key], v.map(shItem));
+    else
+      for (const k of Object.keys(v))
+        v[k] = key === "fx_se" || key === "ae_fx" ? v[k].map((lane) => (lane ?? []).map(shItem)) : v[k].map(shItem);
+    markCam(key);
+  }
+}
+$("sBlank").onclick = () => {
+  const al = measureAlign();
+  if (!al) return toast("마디 단위로 선택");
+  const before = snapshot();
+  shiftAll(selection.a, selection.b - selection.a, al.count, al.ia);
+  active = null;
+  commit(before);
+};
+$("sCutTime").onclick = () => {
+  const al = measureAlign();
+  if (!al) return toast("마디 단위로 선택");
+  if (doc.obj.beat?.time_sig?.some(([i]) => i > al.ia && i < al.ia + al.count)) return toast("박자 변경이 있는 범위");
+  const before = snapshot();
+  deleteSel();
+  const b = beatOf();
+  b.bpm = b.bpm.filter(([y]) => y === 0 || !inSel(y));
+  shiftAll(selection.b, selection.a - selection.b, -al.count, al.ia + al.count);
+  selection = { a: selection.a, b: selection.a };
+  active = null;
+  commit(before);
+  refreshKbar();
 };
 $("sUp").onclick = () => moveSel(1);
 $("sDown").onclick = () => moveSel(-1);
