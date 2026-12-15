@@ -20,6 +20,19 @@
         채보 열기
         <input id="openKson" type="file" accept=".kson,application/json" />
       </label>
+      <button id="storeBtn" class="big">서버 보관함</button>
+    </section>
+
+    <!-- server storage -->
+    <section id="store" class="screen hidden">
+      <h2>서버 보관함</h2>
+      <label class="big file">
+        올리기
+        <input id="storeUpload" type="file" multiple />
+      </label>
+      <div id="storeList" class="stack"></div>
+      <button id="storeBack" class="ghost">처음 화면</button>
+      <div id="storeToast" class="toast hidden"></div>
     </section>
 
     <!-- new chart form -->

@@ -1,5 +1,6 @@
 import { MEASURE, canPlace, newKson, readNotes, writeNotes } from "./kson.js";
 import { measureStarts, secondsToPulse, snap } from "./timing.js";
+import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const STORE = "kedit.works";
@@ -8,20 +9,21 @@ const LONG_PRESS_MS = 350;
 const MOVE_PX = 10;
 
 // ---------------------------------------------------------------- state
-let doc = null; // { text, obj, notes, name, audioName, durationPulses }
+let doc = null; // { text, obj, notes, name, audioName, durationPulses, remote?: { sid, name } }
 const view = { scroll: 0, zoom: 0.25, grid: 16, tool: "bt" }; // scroll: pulse at the judge line; zoom: px per pulse
 let undo = [];
 let redo = [];
 
 // ---------------------------------------------------------------- screens
 function show(id) {
-  for (const s of ["home", "form", "editor"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["home", "form", "editor", "store"]) $(s).classList.toggle("hidden", s !== id);
   if (id === "editor") requestAnimationFrame(resize);
   if (id === "home") refreshResume();
+  if (id === "store") refreshStore();
 }
 
 function toast(msg) {
-  const el = $("toast");
+  const el = $(doc && !$("editor").classList.contains("hidden") ? "toast" : "storeToast");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toast.t);
@@ -52,6 +54,7 @@ function persist() {
       name: doc.name,
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
+      remote: doc.remote,
       view: { ...view },
     };
     const list = [entry, ...readWorks().filter((w) => w.id !== doc.id)].slice(0, MAX_WORKS);
@@ -87,7 +90,7 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, keepView }) {
+function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   doc = {
     id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -97,6 +100,7 @@ function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, ke
     name,
     audioName,
     durationPulses,
+    remote,
   };
   undo = [];
   redo = [];
@@ -117,6 +121,107 @@ $("openKson").onchange = async (e) => {
   } catch {
     toast("파일을 열지 못했습니다");
   }
+};
+
+// ---------------------------------------------------------------- server storage
+$("storeBtn").onclick = () => show("store");
+$("storeBack").onclick = () => show("home");
+
+async function refreshStore() {
+  const box = $("storeList");
+  box.replaceChildren();
+  let songs;
+  try {
+    songs = await listSongs();
+  } catch {
+    toast("불러오지 못했습니다");
+    return;
+  }
+  for (const song of songs) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const h = document.createElement("h3");
+    h.textContent = song.title;
+    card.append(h);
+    for (const f of song.files.filter((x) => /\.kson$/i.test(x.name))) {
+      const b = document.createElement("button");
+      b.className = "big";
+      b.textContent = f.name;
+      b.onclick = () => openRemote(song, f);
+      card.append(b);
+    }
+    const row = document.createElement("div");
+    row.className = "row";
+    const dl = document.createElement("button");
+    dl.textContent = "내려받기";
+    dl.onclick = async () => {
+      dl.disabled = true;
+      try {
+        await downloadSong(song);
+      } catch {
+        toast("불러오지 못했습니다");
+      }
+      dl.disabled = false;
+    };
+    const rm = document.createElement("button");
+    rm.className = "ghost";
+    rm.textContent = "삭제";
+    rm.onclick = async () => {
+      if (!confirm(`${song.title}\n삭제할까요?`)) return;
+      try {
+        await deleteSong(song.sid);
+      } catch {
+        toast("삭제하지 못했습니다");
+      }
+      refreshStore();
+    };
+    row.append(dl, rm);
+    card.append(row);
+    box.append(card);
+  }
+}
+
+async function openRemote(song, file) {
+  let text;
+  try {
+    text = await fetchText(file.url);
+  } catch {
+    return toast("파일을 열지 못했습니다");
+  }
+  let audioName = "";
+  let durationPulses = 0;
+  try {
+    const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
+    audioName = obj.audio?.bgm?.filename || "";
+    const audio = song.files.find((x) => x.name === audioName);
+    if (audio) {
+      const sec = await audioSeconds(audio.url);
+      if (sec) durationPulses = secondsToPulse(obj, sec);
+    }
+    openDoc({
+      id: `r:${song.sid}/${file.name}`,
+      text,
+      name: file.name,
+      audioName,
+      durationPulses,
+      remote: { sid: song.sid, name: file.name },
+    });
+  } catch {
+    toast("파일을 열지 못했습니다");
+  }
+}
+
+$("storeUpload").onchange = async (e) => {
+  const files = [...(e.target.files || [])];
+  e.target.value = "";
+  if (!files.length) return;
+  try {
+    await uploadSong(files, (i, n) => toast(`올리는 중 ${i}/${n}`));
+    toast("올렸습니다");
+  } catch (err) {
+    toast(err?.code === "nokson" ? "kson 파일이 없습니다" : "올리지 못했습니다");
+  }
+  refreshStore();
 };
 
 // ---------------------------------------------------------------- new chart form
@@ -213,9 +318,21 @@ $("homeBtn").onclick = () => {
   $("menu").classList.add("hidden");
   show("home");
 };
-$("saveBtn").onclick = () => {
+$("saveBtn").onclick = async () => {
   doc.text = writeNotes(doc.text, doc.notes);
   doc.obj = JSON.parse(doc.text.replace(/^﻿/, ""));
+  if (doc.remote) {
+    $("menu").classList.add("hidden");
+    persist();
+    toast("저장 중");
+    try {
+      await saveChart(doc.remote.sid, doc.remote.name, doc.text);
+      toast("저장했습니다");
+    } catch {
+      toast("저장하지 못했습니다");
+    }
+    return;
+  }
   const blob = new Blob([doc.text], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

@@ -196,3 +196,21 @@ button,
   font-weight: 500;
   margin: 8px 0 0;
 }
+
+/* server storage */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.card h3 {
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.card .row {
+  margin-top: 0;
+}

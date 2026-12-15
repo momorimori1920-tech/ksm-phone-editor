@@ -5,6 +5,7 @@
 - `index.html`, `src/` : 앱 본체 (바닐라 JS 모듈)
 - `src/kson.js` : kson 읽기/쓰기. 저장 때 `note.bt`, `note.fx`만 바꿔 쓰고 나머지 글자는 그대로 둔다.
 - `src/timing.js` : 마디(박자 변경 반영), 시간→펄스, 격자 맞춤
+- `src/store.js`, `src/zip.js`, `api/` : 서버 보관함 (Vercel Blob, 공개 저장소). 경로 `songs/<시각~곡명>/<0|v시각>/<파일>`. `0`은 PC에서 올린 원본, `v…`는 에디터 저장본(최신만 남김)
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : 홈 화면 앱·오프라인
 - `test/roundtrip.mjs` : 실제 kson 파일로 왕복 시험 (`node test/roundtrip.mjs 파일들...`)
 - `docs/kse-korean-strings.json` : K-Shoot Editor v2.2.1 한국어 번역 문구 전체 (화면 문구는 여기를 따른다)
