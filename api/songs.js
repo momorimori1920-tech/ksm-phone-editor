@@ -2,13 +2,15 @@
 // ver "0" = files as uploaded from PC, "v<ms>" = chart saved from the editor (newest wins).
 import { del, list } from "@vercel/blob";
 
+// The store was connected with the "SONGS" prefix, so its token is SONGS_READ_WRITE_TOKEN.
+const token = process.env.SONGS_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
 const SID = /^[0-9a-z]+~[^/]{0,80}$/;
 
 async function listAll(prefix) {
   const out = [];
   let cursor;
   do {
-    const r = await list({ prefix, cursor, limit: 1000 });
+    const r = await list({ prefix, cursor, limit: 1000, token });
     out.push(...r.blobs);
     cursor = r.hasMore ? r.cursor : undefined;
   } while (cursor);
@@ -38,7 +40,7 @@ async function handler(request) {
     } else {
       return Response.json({ error: "bad action" }, { status: 400 });
     }
-    if (doomed.length) await del(doomed.map((b) => b.url));
+    if (doomed.length) await del(doomed.map((b) => b.url), { token });
     return Response.json({ deleted: doomed.length });
   } catch (e) {
     return Response.json({ error: e?.message || String(e) }, { status: 500 });

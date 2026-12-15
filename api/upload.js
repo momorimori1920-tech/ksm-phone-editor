@@ -8,6 +8,7 @@ export async function POST(request) {
     const json = await handleUpload({
       body,
       request,
+      token: process.env.SONGS_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN,
       onBeforeGenerateToken: async (pathname) => {
         if (!/^songs\/[^/]+\/[^/]+\/[^/]+$/.test(pathname)) throw new Error("bad path");
         return { addRandomSuffix: false, allowOverwrite: true, maximumSizeInBytes: 60 * 1024 * 1024 };
