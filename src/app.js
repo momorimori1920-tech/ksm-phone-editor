@@ -600,6 +600,7 @@ function paint() {
   paintComments(left);
   paintSlamMarks(left, right);
   if (view.tool === "fxse" || view.tool === "fx") paintFxSe(left, laneW);
+  paintAe(left, right, laneW);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -864,6 +865,7 @@ function tap(x, y) {
   if (view.tool === "comment") return tapComment(y);
   if (view.tool === "slam") return tapSlam(y);
   if (view.tool === "fxse") return tapFxSe(x, y);
+  if (view.tool === "ae") return tapAe(x, y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1193,7 +1195,8 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
-  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석", slam: "직각음", fxse: "칩 FX 효과음" }[view.tool];
+  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석", slam: "직각음", fxse: "칩 FX 효과음", ae: "오디오 이펙트" }[view.tool];
+  $("aeParam").classList.toggle("hidden", view.tool !== "ae");
   $("camParam").classList.toggle("hidden", view.tool !== "camera");
   $("slamParam").classList.toggle("hidden", view.tool !== "slam");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
@@ -1796,6 +1799,8 @@ const CAM_PATH = {
   comment: ["editor", "comment"],
   slam_type: ["audio", "key_sound", "laser", "slam_event"],
   fx_se: ["audio", "key_sound", "fx", "chip_event"],
+  ae_fx: ["audio", "audio_effect", "fx", "long_event"],
+  ae_laser: ["audio", "audio_effect", "laser", "pulse_event"],
   slam_vol: ["audio", "key_sound", "laser", "vol"],
   rotation_deg: ["camera", "cam", "body", "rotation_deg"],
   zoom_top: ["camera", "cam", "body", "zoom_top"],
@@ -1812,7 +1817,7 @@ function camGet(key, create) {
     const last = i === path.length - 1;
     if (o[path[i]] === undefined) {
       if (!create) return null;
-      o[path[i]] = last ? (key === "spin" || key === "slam_type" || key === "fx_se" ? {} : []) : {};
+      o[path[i]] = last ? (key === "spin" || key === "slam_type" || key === "fx_se" || key === "ae_fx" || key === "ae_laser" ? {} : []) : {};
     }
     o = o[path[i]];
   }
@@ -1820,7 +1825,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se") return JSON.stringify(v);
+  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se" || key === "ae_fx" || key === "ae_laser") return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -1836,6 +1841,92 @@ $("camTool").onclick = () => selectMenuTool("camera");
 $("commentTool").onclick = () => selectMenuTool("comment");
 $("slamTool").onclick = () => selectMenuTool("slam");
 $("fxSeTool").onclick = () => selectMenuTool("fxse");
+$("aeTool").onclick = () => selectMenuTool("ae");
+$("aeParam").onchange = () => draw();
+// 오디오 이펙트 종류: FX = tap a long FX note (audio_effect.fx.long_event), LASER = tap a height
+// (audio_effect.laser.pulse_event). Answer an effect name (preset or one defined in the chart); empty removes.
+const AE_PRESETS = ["retrigger", "gate", "flanger", "pitch_shift", "bitcrusher", "phaser", "wobble", "tapestop", "echo", "sidechain", "switch_audio", "high_pass_filter", "low_pass_filter", "peaking_filter"];
+function aeNames(kind) {
+  const defs = getObjPath(doc.obj, ["audio", "audio_effect", kind, "def"]);
+  const own = Array.isArray(defs) ? defs.map((d) => d[0]) : Object.keys(defs ?? {});
+  return [...own, ...AE_PRESETS];
+}
+function tapAe(x, y) {
+  const key = $("aeParam").value;
+  const before = snapshot();
+  if (key === "ae_fx") {
+    const { left, laneW } = lanesBox();
+    const col = Math.floor((x - left) / laneW);
+    if (col < 0 || col > 3) return;
+    const lane = col < 2 ? 0 : 1;
+    const p = yToPulse(y);
+    const note = doc.notes.fx[lane].find((n) => n.l > 0 && p >= n.y - 6 / view.zoom && p <= n.y + n.l);
+    if (!note) return toast("롱 FX 노트");
+    const ev = camGet("ae_fx", false) ?? {};
+    let cur = null;
+    for (const [name, lanes] of Object.entries(ev)) {
+      const i = (lanes?.[lane] ?? []).findIndex((e) => (Array.isArray(e) ? e[0] : e) === note.y);
+      if (i >= 0) cur = { name, i };
+    }
+    const answer = prompt(`FX 오디오 이펙트\n${aeNames("fx").join(", ")}`, cur?.name ?? "");
+    if (answer === null) return;
+    const evs = camGet("ae_fx", true);
+    let keep = null;
+    if (cur) keep = evs[cur.name][lane].splice(cur.i, 1)[0];
+    const name = answer.trim();
+    if (name) {
+      const lanes = (evs[name] ??= [[], []]);
+      lanes[lane].push(cur && cur.name === name ? keep : note.y);
+      lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
+    }
+    for (const f of Object.keys(evs)) if (evs[f].every((l) => !l?.length)) delete evs[f];
+    markCam("ae_fx");
+    commit(before);
+    return;
+  }
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  const ev = camGet("ae_laser", false) ?? {};
+  let curName = null;
+  let at = py;
+  for (const [name, ys] of Object.entries(ev)) {
+    const yy = ys.find((sy) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+    if (yy !== undefined) [curName, at] = [name, yy];
+  }
+  const answer = prompt(`LASER 오디오 이펙트\n${aeNames("laser").join(", ")}`, curName ?? "");
+  if (answer === null) return;
+  const evs = camGet("ae_laser", true);
+  if (curName) evs[curName] = evs[curName].filter((sy) => sy !== at);
+  if (answer.trim()) (evs[answer.trim()] ??= []).push(at), evs[answer.trim()].sort((a, b) => a - b);
+  for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
+  markCam("ae_laser");
+  commit(before);
+}
+function paintAe(left, right, laneW) {
+  if (view.tool !== "ae") return;
+  ctx.font = "bold 10px system-ui";
+  ctx.fillStyle = "#ffe08a";
+  if ($("aeParam").value === "ae_fx") {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const [name, lanes] of Object.entries(camGet("ae_fx", false) ?? {}))
+      (lanes ?? []).forEach((list, lane) => {
+        for (const e of list ?? []) {
+          const sy = pulseToY(Array.isArray(e) ? e[0] : e);
+          if (sy > -20 && sy < H + 20) ctx.fillText(name, left + laneW * (lane * 2 + 1), sy + 2);
+        }
+      });
+  } else {
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    for (const [name, ys] of Object.entries(camGet("ae_laser", false) ?? {}))
+      for (const y of ys) {
+        const sy = pulseToY(y);
+        if (sy < -20 || sy > H + 20) continue;
+        ctx.fillRect(left, Math.round(sy), right - left, 1);
+        ctx.fillText(name, right - 2, sy + 1);
+      }
+  }
+}
 // 칩 FX 효과음: tap an FX chip, answer "파일명 볼륨%" (e.g. "hey.wav 75"); empty answer removes it.
 // The file must be among the song's files (서버 보관함) for 재생 to sound it.
 function fxSeAt(lane, y) {
