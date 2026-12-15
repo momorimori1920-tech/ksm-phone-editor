@@ -1,5 +1,5 @@
 // Offline: cache the app shell; update in the background when online.
-const CACHE = "kedit-v3";
+const CACHE = "kedit-v4";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "src/style.css", "src/app.js", "src/kson.js", "src/timing.js", "src/store.js", "src/zip.js"];
 self.addEventListener("install", (e) => {

@@ -195,10 +195,11 @@ export function readLasers(text) {
       out[k].push({
         y,
         w: w === 2 ? 2 : 1,
-        pts: pts.map(([ry, v, curve]) => {
-          const p = Array.isArray(v) ? { ry, v: v[0], vf: v[1] } : { ry, v };
-          if (curve) p.curve = curve;
-          return p;
+        // a slam ([ry, [v, vf]]) becomes two points at the same height, as in the editor
+        pts: pts.flatMap(([ry, v, curve]) => {
+          const tail = Array.isArray(v) ? [{ ry, v: v[0] }, { ry, v: v[1] }] : [{ ry, v }];
+          if (curve) tail.at(-1).curve = curve;
+          return tail;
         }),
         src,
         dirty: false,
@@ -210,9 +211,23 @@ export function readLasers(text) {
 
 const f1 = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(+x.toFixed(6)));
 
+/** Points as kson stores them: two points at one height merge into a slam { ry, v, vf }. */
+export function mergedPoints(sec) {
+  const out = [];
+  for (const p of sec.pts) {
+    const last = out.at(-1);
+    if (last && last.ry === p.ry) {
+      last.vf = p.v; // 3+ points at one height: first and last count
+      last.curve = p.curve;
+    } else out.push({ ry: p.ry, v: p.v, curve: p.curve });
+  }
+  for (const p of out) if (p.vf === p.v) delete p.vf;
+  return out;
+}
+
 export function sectionText(sec) {
-  const pts = sec.pts.map((p) => {
-    const v = p.vf !== undefined && p.vf !== p.v ? `[${f1(p.v)},${f1(p.vf)}]` : f1(p.v);
+  const pts = mergedPoints(sec).map((p) => {
+    const v = p.vf !== undefined ? `[${f1(p.v)},${f1(p.vf)}]` : f1(p.v);
     const curve = p.curve ? `,[${f1(p.curve[0])},${f1(p.curve[1])}]` : "";
     return `[${p.ry},${v}${curve}]`;
   });
@@ -221,7 +236,8 @@ export function sectionText(sec) {
 
 /** A section KSM can read: 2+ points, or a single slam point. */
 export function validSection(sec) {
-  return sec.pts.length >= 2 || (sec.pts.length === 1 && sec.pts[0].vf !== undefined && sec.pts[0].vf !== sec.pts[0].v);
+  const m = mergedPoints(sec);
+  return m.length >= 2 || (m.length === 1 && m[0].vf !== undefined);
 }
 
 /** Write lasers back; returns the text unchanged when nothing was touched. */
