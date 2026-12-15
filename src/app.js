@@ -1795,7 +1795,9 @@ function shiftAll(at, delta, measuresDelta, fromMeasure) {
     if (Array.isArray(v)) setObjPath(doc.obj, CAM_PATH[key], v.map(shItem));
     else
       for (const k of Object.keys(v))
-        v[k] = key === "fx_se" || key === "ae_fx" ? v[k].map((lane) => (lane ?? []).map(shItem)) : v[k].map(shItem);
+        if (key.endsWith("_def")) continue;
+        else if (key.endsWith("_param")) for (const pk of Object.keys(v[k])) v[k][pk] = v[k][pk].map(shItem);
+        else v[k] = key === "fx_se" || key === "ae_fx" ? v[k].map((lane) => (lane ?? []).map(shItem)) : v[k].map(shItem);
     markCam(key);
   }
 }
@@ -1935,6 +1937,10 @@ const CAM_PATH = {
   fx_se: ["audio", "key_sound", "fx", "chip_event"],
   ae_fx: ["audio", "audio_effect", "fx", "long_event"],
   ae_laser: ["audio", "audio_effect", "laser", "pulse_event"],
+  ae_fx_param: ["audio", "audio_effect", "fx", "param_change"],
+  ae_laser_param: ["audio", "audio_effect", "laser", "param_change"],
+  ae_fx_def: ["audio", "audio_effect", "fx", "def"],
+  ae_laser_def: ["audio", "audio_effect", "laser", "def"],
   slam_vol: ["audio", "key_sound", "laser", "vol"],
   rotation_deg: ["camera", "cam", "body", "rotation_deg"],
   zoom_top: ["camera", "cam", "body", "zoom_top"],
@@ -1951,7 +1957,7 @@ function camGet(key, create) {
     const last = i === path.length - 1;
     if (o[path[i]] === undefined) {
       if (!create) return null;
-      o[path[i]] = last ? (key === "spin" || key === "slam_type" || key === "fx_se" || key === "ae_fx" || key === "ae_laser" ? {} : []) : {};
+      o[path[i]] = last ? (key === "spin" || key === "slam_type" || key === "fx_se" || key === "ae_fx" || key === "ae_laser" || key === "ae_fx_param" || key === "ae_laser_param" ? {} : []) : {};
     }
     o = o[path[i]];
   }
@@ -1959,7 +1965,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se" || key === "ae_fx" || key === "ae_laser") return JSON.stringify(v);
+  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se" || key.startsWith("ae_")) return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -1977,6 +1983,41 @@ $("slamTool").onclick = () => selectMenuTool("slam");
 $("fxSeTool").onclick = () => selectMenuTool("fxse");
 $("aeTool").onclick = () => selectMenuTool("ae");
 $("aeParam").onchange = () => draw();
+// 오디오 이펙트 정의: FX / LASER, then a name, then "종류 파라미터=값 ..." (empty answer deletes the definition)
+$("aeDefBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  const kindAns = prompt("오디오 이펙트 정의 (FX / LASER)", "FX");
+  if (kindAns === null) return;
+  const kind = kindAns.trim().toLowerCase() === "laser" ? "laser" : "fx";
+  const key = kind === "fx" ? "ae_fx_def" : "ae_laser_def";
+  const defs = camGet(key, false);
+  const list = Array.isArray(defs) ? defs : Object.entries(defs ?? {});
+  const name = prompt(`이름:\n${list.map((d) => d[0]).join(", ")}`, "");
+  if (!name || !name.trim()) return;
+  if (AE_PRESETS.includes(name.trim())) return toast(`"${name.trim()}"은 프리셋 이펙트에 예약된 이름입니다.`);
+  const cur = list.find((d) => d[0] === name.trim());
+  const curText = cur ? [cur[1].type, ...Object.entries(cur[1].v ?? {}).map(([k, v]) => `${k}=${v}`)].join(" ") : "";
+  const ans = prompt(`종류: 이펙트 파라미터\n${AE_PRESETS.join(", ")}`, curText || "retrigger");
+  if (ans === null) return;
+  const before = snapshot();
+  let arr = camGet(key, true);
+  if (!Array.isArray(arr)) {
+    arr = Object.entries(arr);
+    setObjPath(doc.obj, CAM_PATH[key], arr);
+  }
+  const i = arr.findIndex((d) => d[0] === name.trim());
+  if (!ans.trim()) {
+    if (i >= 0) arr.splice(i, 1);
+  } else {
+    const [type, ...kv] = ans.trim().split(/\s+/);
+    const v = Object.fromEntries(kv.map((t) => t.split("=")).filter((p) => p.length === 2));
+    const def = [name.trim(), Object.keys(v).length ? { type, v } : { type }];
+    if (i >= 0) arr[i] = def;
+    else arr.push(def);
+  }
+  markCam(key);
+  commit(before);
+};
 // 오디오 이펙트 종류: FX = tap a long FX note (audio_effect.fx.long_event), LASER = tap a height
 // (audio_effect.laser.pulse_event). Answer an effect name (preset or one defined in the chart); empty removes.
 const AE_PRESETS = ["retrigger", "gate", "flanger", "pitch_shift", "bitcrusher", "phaser", "wobble", "tapestop", "echo", "sidechain", "switch_audio", "high_pass_filter", "low_pass_filter", "peaking_filter"];
@@ -1988,6 +2029,42 @@ function aeNames(kind) {
 function tapAe(x, y) {
   const key = $("aeParam").value;
   const before = snapshot();
+  if (key.endsWith("_param")) {
+    // 파라미터 변경: "이름 파라미터=값" at a height; tap one to edit, empty answer deletes it
+    const kind = key === "ae_fx_param" ? "fx" : "laser";
+    const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+    const pc = camGet(key, false) ?? {};
+    let cur = null;
+    for (const [name, params] of Object.entries(pc))
+      for (const [param, list] of Object.entries(params)) {
+        const i = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+        if (i >= 0) cur = { name, param, i, y: list[i][0], value: list[i][1] };
+      }
+    const answer = prompt(`${$("aeParam").selectedOptions[0].textContent}\n이름 파라미터=값\n${aeNames(kind).join(", ")}`, cur ? `${cur.name} ${cur.param}=${cur.value}` : "");
+    if (answer === null) return;
+    const all = camGet(key, true);
+    if (cur) {
+      all[cur.name][cur.param].splice(cur.i, 1);
+      if (!all[cur.name][cur.param].length) delete all[cur.name][cur.param];
+      if (!Object.keys(all[cur.name]).length) delete all[cur.name];
+    }
+    if (answer.trim()) {
+      const m = answer.trim().match(/^(\S+)\s+([\w]+)\s*=\s*(.+)$/);
+      if (!m) {
+        restore(before);
+        return toast("이름 파라미터=값");
+      }
+      const at = cur ? cur.y : py;
+      const list = ((all[m[1]] ??= {})[m[2]] ??= []);
+      const same = list.findIndex(([sy]) => sy === at);
+      if (same >= 0) list.splice(same, 1);
+      list.push([at, m[3].trim()]);
+      list.sort((a, b) => a[0] - b[0]);
+    }
+    markCam(key);
+    commit(before);
+    return;
+  }
   if (key === "ae_fx") {
     const { left, laneW } = lanesBox();
     const col = Math.floor((x - left) / laneW);
