@@ -56,7 +56,7 @@ function persist() {
       notes: doc.notes,
       lasers: doc.lasers,
       beat: doc.beatDirty ? doc.obj.beat : undefined,
-      camera: doc.camDirty?.length ? { obj: doc.obj.camera, keys: doc.camDirty } : undefined,
+      camera: doc.camDirty?.length ? camSnap() : undefined,
       name: doc.name,
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
@@ -99,7 +99,7 @@ function refreshResume() {
 function openDoc({ id, text, notes, lasers, beat, camera, audioUrl = "", songFiles = {}, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   if (beat) obj.beat = beat;
-  if (camera) obj.camera = camera.obj;
+  if (camera) for (const [k, v] of Object.entries(camera.vals)) setObjPath(obj, CAM_PATH[k], v);
   doc = {
     id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     text,
@@ -294,7 +294,7 @@ function snapshot() {
     notes: doc.notes,
     lasers: doc.lasers,
     beat: doc.beatDirty ? doc.obj.beat : null,
-    camera: doc.camDirty?.length ? { obj: doc.obj.camera, keys: doc.camDirty } : null,
+    camera: doc.camDirty?.length ? camSnap() : null,
   });
 }
 function restore(snap) {
@@ -304,13 +304,12 @@ function restore(snap) {
   if (o.beat) doc.obj.beat = o.beat;
   else if (doc.beatDirty) doc.obj.beat = JSON.parse(doc.text.replace(/^\uFEFF/, "")).beat;
   doc.beatDirty = Boolean(o.beat);
-  if (o.camera) {
-    doc.obj.camera = o.camera.obj;
-    doc.camDirty = o.camera.keys;
-  } else if (doc.camDirty?.length) {
-    doc.obj.camera = JSON.parse(doc.text.replace(/^\uFEFF/, "")).camera;
-    doc.camDirty = [];
-  }
+  // path-based edits (카메라 · 주석): reset the touched paths to the file, then apply the snapshot's values
+  const fileObj = JSON.parse(doc.text.replace(/^\uFEFF/, ""));
+  for (const k of new Set([...(doc.camDirty ?? []), ...(o.camera?.keys ?? [])]))
+    setObjPath(doc.obj, CAM_PATH[k], structuredClone(getObjPath(fileObj, CAM_PATH[k])));
+  if (o.camera) for (const [k, v] of Object.entries(o.camera.vals)) setObjPath(doc.obj, CAM_PATH[k], v);
+  doc.camDirty = o.camera ? o.camera.keys : [];
   active = null;
   refreshKbar();
 }
@@ -598,6 +597,7 @@ function paint() {
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
   paintCamera(left, right);
+  paintComments(left);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -859,6 +859,7 @@ function tap(x, y) {
   if (view.tool === "stop") return tapStop(y);
   if (view.tool === "speed") return tapSpeed(y);
   if (view.tool === "camera") return tapCamera(y);
+  if (view.tool === "comment") return tapComment(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1188,7 +1189,7 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
-  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라" }[view.tool];
+  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석" }[view.tool];
   $("camParam").classList.toggle("hidden", view.tool !== "camera");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
     $("tbar").classList.toggle("hidden", !menuTool);
@@ -1767,7 +1768,25 @@ function paintStopsAndSpeed(left, right) {
 
 // ---------------------------------------------------------------- 카메라 (≡ 메뉴): 회전 각도 · 기울기 이펙트 · 레인 확대 · 좌우 이동 · 중앙 분리 · 회전 이펙트
 // Tap = insert / edit the value at that point (empty answer deletes). 회전 이펙트: "spin -1 720" (종류 방향 길이).
+function getObjPath(obj, path) {
+  let o = obj;
+  for (const k of path) {
+    if (o == null) return undefined;
+    o = o[k];
+  }
+  return o;
+}
+function setObjPath(obj, path, v) {
+  let o = obj;
+  for (const k of path.slice(0, -1)) o = o[k] ??= {};
+  if (v === undefined) delete o[path.at(-1)];
+  else o[path.at(-1)] = v;
+}
+function camSnap() {
+  return { keys: doc.camDirty, vals: Object.fromEntries(doc.camDirty.map((k) => [k, getObjPath(doc.obj, CAM_PATH[k])])) };
+}
 const CAM_PATH = {
+  comment: ["editor", "comment"],
   rotation_deg: ["camera", "cam", "body", "rotation_deg"],
   zoom_top: ["camera", "cam", "body", "zoom_top"],
   zoom_bottom: ["camera", "cam", "body", "zoom_bottom"],
@@ -1791,7 +1810,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin") return JSON.stringify(v);
+  if (key === "spin" || key === "comment") return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -1804,6 +1823,37 @@ function camValue(item, key) {
   return Array.isArray(v) ? v[1] : v; // a slam [v, vf] shows its end value
 }
 $("camTool").onclick = () => selectMenuTool("camera");
+$("commentTool").onclick = () => selectMenuTool("comment");
+// 주석: tap = insert / edit (editor.comment), empty answer deletes. Shown in every tool.
+function tapComment(y) {
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  const list = camGet("comment", false) ?? [];
+  const hit = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+  const answer = prompt("주석", hit >= 0 ? list[hit][1] : "");
+  if (answer === null) return;
+  const before = snapshot();
+  const arr = camGet("comment", true);
+  if (answer.trim() === "") {
+    if (hit < 0) return;
+    arr.splice(hit, 1);
+  } else if (hit >= 0) arr[hit][1] = answer;
+  else arr.push([py, answer]);
+  arr.sort((a, b) => a[0] - b[0]);
+  markCam("comment");
+  commit(before);
+}
+function paintComments(left) {
+  ctx.font = "11px system-ui";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  for (const [y, text] of camGet("comment", false) ?? []) {
+    const sy = pulseToY(y);
+    if (sy < -20 || sy > H + 20) continue;
+    ctx.fillStyle = "#c8e06a";
+    ctx.fillRect(left - 6, Math.round(sy), 6, 1);
+    ctx.fillText(String(text), left + 2, sy - 1);
+  }
+}
 $("camParam").onchange = () => draw();
 function tapCamera(y) {
   const key = $("camParam").value;
