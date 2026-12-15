@@ -281,6 +281,18 @@ export function writeBeat(text, beat) {
   s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "bpm", bpm);
   const sig = `[${beat.time_sig.map(([i, [n, d]]) => `[${i},[${n},${d}]]`).join(",")}]`;
   s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "time_sig", sig);
+  // 화면 정지 [[y, length]] and 채보 속도 [[y, v | [v, vf], curve?]]: written only when present
+  if (Array.isArray(beat.stop)) {
+    const t = `[${beat.stop.map(([y, l]) => `[${y},${l}]`).join(",")}]`;
+    s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "stop", t);
+  }
+  if (Array.isArray(beat.scroll_speed)) {
+    const val = (v) => (Array.isArray(v) ? `[${f1(v[0])},${f1(v[1])}]` : f1(v));
+    const t = `[${beat.scroll_speed
+      .map(([y, v, c]) => `[${y},${val(v)}${c ? `,[${f1(c[0])},${f1(c[1])}]` : ""}]`)
+      .join(",")}]`;
+    s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "scroll_speed", t);
+  }
   return bom + s;
 }
 

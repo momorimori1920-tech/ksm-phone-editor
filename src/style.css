@@ -259,6 +259,7 @@ button,
   background-repeat: no-repeat;
 }
 .ico.t0 { background-image: url(../skin/targets.gif); background-size: 480px 32px; background-position: 0 0; }
+.ico.t14 { background-image: url(../skin/targets.gif); background-size: 480px 32px; background-position: -448px 0; }
 .ico.t1, .ico.t3, .ico.t5, .ico.t6 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
 .ico.t1 { background-position: -32px 0; }
 .ico.t3 { background-position: -96px 0; }
@@ -277,4 +278,16 @@ button,
 }
 .sbar button {
   font-size: 13px;
+}
+.tbar {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.tbar span {
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tbar button {
+  padding: 0 16px;
 }

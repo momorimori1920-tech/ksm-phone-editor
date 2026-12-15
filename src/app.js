@@ -578,6 +578,7 @@ function paint() {
 
   paintBpm(left, right);
   paintSelection(left, right);
+  paintStopsAndSpeed(left, right);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -645,6 +646,16 @@ canvas.addEventListener("pointerdown", (e) => {
       selection = { a: p, b: p };
       navigator.vibrate?.(15);
       refreshKbar();
+      draw();
+    }, LONG_PRESS_MS);
+  } else if (view.tool === "stop") {
+    gesture.timer = setTimeout(() => {
+      if (gesture?.mode !== "pending") return;
+      const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+      gesture.mode = "stopdrag";
+      gesture.stop = { y: p, l: 0 };
+      gesture.before = snapshot();
+      navigator.vibrate?.(15);
       draw();
     }, LONG_PRESS_MS);
   } else if (view.tool === "tempo") {
@@ -716,6 +727,13 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawMove(e, rect);
+  if (gesture.mode === "stopdrag") {
+    const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(e.clientY - rect.top), view.grid);
+    gesture.stop.l = Math.max(0, p - gesture.stop.y);
+    if (e.clientY - rect.top < 60) view.scroll += 8 / view.zoom;
+    draw();
+    return;
+  }
   if (gesture.mode === "srange") {
     const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(e.clientY - rect.top), view.grid);
     selection.b = p;
@@ -767,6 +785,17 @@ function endPointer(e) {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawEnd();
+  if (gesture.mode === "stopdrag") {
+    const { stop, before } = gesture;
+    gesture = null;
+    if (stop.l > 0) {
+      const b = beatOf();
+      b.stop = [...(b.stop ?? []).filter(([y]) => y !== stop.y), [stop.y, stop.l]].sort((p, q) => p[0] - q[0]);
+      doc.beatDirty = true;
+      commit(before);
+    } else draw();
+    return;
+  }
   if (gesture.mode === "srange") {
     if (selection.b < selection.a) [selection.a, selection.b] = [selection.b, selection.a];
     gesture = null;
@@ -795,6 +824,8 @@ function tap(x, y) {
   if (view.tool === "knobL" || view.tool === "knobR") return tapKnob(view.tool === "knobL" ? 0 : 1, x, y);
   if (view.tool === "tempo") return tapBpm(y);
   if (view.tool === "select") return tapSelect(y);
+  if (view.tool === "stop") return tapStop(y);
+  if (view.tool === "speed") return tapSpeed(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1073,6 +1104,12 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
+  const menuTool = { stop: "화면 정지", speed: "채보 속도" }[view.tool];
+  if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
+    $("tbar").classList.toggle("hidden", !menuTool);
+    if (doc) requestAnimationFrame(resize);
+  }
+  if (menuTool) $("tbarName").textContent = menuTool;
   const sel = view.tool === "select";
   if ($("sbar").classList.contains("hidden") === sel) {
     $("sbar").classList.toggle("hidden", !sel);
@@ -1464,6 +1501,82 @@ function paintSelection(left, right) {
   ctx.fillStyle = "#4fb3ff";
   ctx.fillRect(left - 8, Math.round(y0) - 1, right - left + 16, 2);
   if (selection.b > selection.a) ctx.fillRect(left - 8, Math.round(y1) - 1, right - left + 16, 2);
+}
+
+// ---------------------------------------------------------------- 화면 정지 · 채보 속도 (≡ 메뉴)
+// 화면 정지: long press + drag = insert with that length, tap on one = delete.
+// 채보 속도: tap = insert / edit the value (empty answer deletes).
+function selectMenuTool(tool) {
+  view.tool = tool;
+  finishActive();
+  for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.remove("on");
+  $("menu").classList.add("hidden");
+  refreshKbar();
+  draw();
+}
+$("stopTool").onclick = () => selectMenuTool("stop");
+$("speedTool").onclick = () => selectMenuTool("speed");
+$("tbarEnd").onclick = () => document.querySelector('.tool[data-tool="bt"]').click();
+function tapStop(y) {
+  const b = beatOf();
+  const p = yToPulse(y);
+  const tol = 14 / view.zoom;
+  const i = (b.stop ?? []).findIndex(([sy, l]) => p >= sy - tol && p <= sy + l + tol);
+  if (i < 0) return toast("길게 눌러 끌기");
+  const before = snapshot();
+  b.stop.splice(i, 1);
+  doc.beatDirty = true;
+  commit(before);
+}
+function tapSpeed(y) {
+  const b = beatOf();
+  b.scroll_speed ??= [[0, 1.0]];
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  const tol = 14 / view.zoom;
+  const hit = b.scroll_speed.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < tol);
+  const valOf = (v) => (Array.isArray(v) ? v[1] : v);
+  let cur = 1;
+  for (const [sy, v] of b.scroll_speed) if (sy <= py) cur = valOf(v);
+  const answer = prompt("채보 속도", String(hit >= 0 ? valOf(b.scroll_speed[hit][1]) : cur));
+  if (answer === null) return;
+  const before = snapshot();
+  const v = Number(answer.replace(",", "."));
+  if (answer.trim() === "") {
+    if (hit <= 0) return;
+    b.scroll_speed.splice(hit, 1);
+  } else if (!Number.isFinite(v)) return toast("채보 속도");
+  else if (hit >= 0) {
+    const old = b.scroll_speed[hit][1];
+    b.scroll_speed[hit][1] = Array.isArray(old) ? [old[0], v] : v;
+  } else b.scroll_speed.push([py, v]);
+  b.scroll_speed.sort((p, q) => p[0] - q[0]);
+  doc.beatDirty = true;
+  commit(before);
+}
+function paintStopsAndSpeed(left, right) {
+  const b = doc.obj.beat ?? {};
+  const on = view.tool === "stop";
+  const stops = [...(b.stop ?? [])];
+  if (gesture?.mode === "stopdrag") stops.push([gesture.stop.y, gesture.stop.l]);
+  for (const [y, l] of stops) {
+    const y0 = pulseToY(y);
+    const y1 = pulseToY(y + l);
+    if (y0 < -30 || y1 > H + 30) continue;
+    ctx.fillStyle = on ? "rgba(255,60,60,0.35)" : "rgba(255,60,60,0.18)";
+    ctx.fillRect(right + 2, y1, 10, Math.max(2, y0 - y1));
+    ctx.fillStyle = "#ff3c3c";
+    ctx.fillRect(left, Math.round(y0), right - left + 12, 1);
+  }
+  ctx.font = "bold 10px system-ui";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  for (const [y, v] of Array.isArray(b.scroll_speed) ? b.scroll_speed : []) {
+    const sy = pulseToY(y);
+    if (sy < -20 || sy > H + 20) continue;
+    ctx.fillStyle = view.tool === "speed" ? "#5fd7ff" : "rgba(95,215,255,0.6)";
+    ctx.fillRect(left, Math.round(sy), right - left, 1);
+    ctx.fillText(`×${Array.isArray(v) ? `${v[0]}>${v[1]}` : v}`, left + 2, sy + 1);
+  }
 }
 
 // gentle momentum after a scroll swipe
