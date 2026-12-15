@@ -56,6 +56,7 @@ function persist() {
       notes: doc.notes,
       lasers: doc.lasers,
       beat: doc.beatDirty ? doc.obj.beat : undefined,
+      camera: doc.camDirty?.length ? { obj: doc.obj.camera, keys: doc.camDirty } : undefined,
       name: doc.name,
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
@@ -95,9 +96,10 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, lasers, beat, audioUrl = "", songFiles = {}, name, audioName = "", durationPulses = 0, remote, keepView }) {
+function openDoc({ id, text, notes, lasers, beat, camera, audioUrl = "", songFiles = {}, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   if (beat) obj.beat = beat;
+  if (camera) obj.camera = camera.obj;
   doc = {
     id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     text,
@@ -109,6 +111,7 @@ function openDoc({ id, text, notes, lasers, beat, audioUrl = "", songFiles = {},
     durationPulses,
     remote,
     beatDirty: Boolean(beat),
+    camDirty: camera ? camera.keys : [],
     audioUrl,
     songFiles,
   };
@@ -287,7 +290,12 @@ $("formMake").onclick = () => {
 
 // ---------------------------------------------------------------- editing
 function snapshot() {
-  return JSON.stringify({ notes: doc.notes, lasers: doc.lasers, beat: doc.beatDirty ? doc.obj.beat : null });
+  return JSON.stringify({
+    notes: doc.notes,
+    lasers: doc.lasers,
+    beat: doc.beatDirty ? doc.obj.beat : null,
+    camera: doc.camDirty?.length ? { obj: doc.obj.camera, keys: doc.camDirty } : null,
+  });
 }
 function restore(snap) {
   const o = JSON.parse(snap);
@@ -296,6 +304,13 @@ function restore(snap) {
   if (o.beat) doc.obj.beat = o.beat;
   else if (doc.beatDirty) doc.obj.beat = JSON.parse(doc.text.replace(/^\uFEFF/, "")).beat;
   doc.beatDirty = Boolean(o.beat);
+  if (o.camera) {
+    doc.obj.camera = o.camera.obj;
+    doc.camDirty = o.camera.keys;
+  } else if (doc.camDirty?.length) {
+    doc.obj.camera = JSON.parse(doc.text.replace(/^\uFEFF/, "")).camera;
+    doc.camDirty = [];
+  }
   active = null;
   refreshKbar();
 }
@@ -351,6 +366,8 @@ $("saveBtn").onclick = async () => {
   doc.text = writeLasers(writeNotes(doc.text, doc.notes), doc.lasers);
   if (doc.beatDirty) doc.text = writeBeat(doc.text, doc.obj.beat);
   doc.beatDirty = false;
+  if (doc.camDirty?.length) doc.text = writePaths(doc.text, doc.camDirty.map((k) => [CAM_PATH[k], camText(k)]));
+  doc.camDirty = [];
   doc.obj = JSON.parse(doc.text.replace(/^﻿/, ""));
   doc.lasers = readLasers(doc.text);
   if (doc.remote) {
@@ -580,6 +597,7 @@ function paint() {
   paintBpm(left, right);
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
+  paintCamera(left, right);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -840,6 +858,7 @@ function tap(x, y) {
   if (view.tool === "select") return tapSelect(y);
   if (view.tool === "stop") return tapStop(y);
   if (view.tool === "speed") return tapSpeed(y);
+  if (view.tool === "camera") return tapCamera(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1169,7 +1188,8 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
-  const menuTool = { stop: "화면 정지", speed: "채보 속도" }[view.tool];
+  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라" }[view.tool];
+  $("camParam").classList.toggle("hidden", view.tool !== "camera");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
     $("tbar").classList.toggle("hidden", !menuTool);
     if (doc) requestAnimationFrame(resize);
@@ -1355,6 +1375,13 @@ async function startPlay(game = false) {
   const audio = new Audio(doc.audioUrl);
   const offset = (doc.obj.audio?.bgm?.offset ?? 0) / 1000;
   const startT = Math.max(0, pulseToSeconds(doc.obj, view.scroll));
+  // seeking before the metadata is loaded is ignored by browsers: wait for it
+  await new Promise((resolve) => {
+    if (audio.readyState >= 1) return resolve();
+    audio.addEventListener("loadedmetadata", resolve, { once: true });
+    audio.addEventListener("error", resolve, { once: true });
+    audio.load();
+  });
   audio.currentTime = Math.max(0, startT + offset);
   const events = soundEvents().filter((e) => e.t >= startT - 0.01);
   for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
@@ -1396,6 +1423,9 @@ async function startPlay(game = false) {
         scroll: view.scroll,
         visible: gameVisible,
         measures: measureStarts(doc.obj, view.scroll + gameVisible),
+        camera: Object.fromEntries(
+          ["rotation_deg", "zoom_top", "zoom_bottom", "zoom_side", "tilt"].map((k) => [k, camAt(k, view.scroll)]),
+        ),
       });
     } else paint();
     player.raf = requestAnimationFrame(tick);
@@ -1733,6 +1763,136 @@ function paintStopsAndSpeed(left, right) {
     ctx.fillRect(left, Math.round(sy), right - left, 1);
     ctx.fillText(`×${Array.isArray(v) ? `${v[0]}>${v[1]}` : v}`, left + 2, sy + 1);
   }
+}
+
+// ---------------------------------------------------------------- 카메라 (≡ 메뉴): 회전 각도 · 기울기 이펙트 · 레인 확대 · 좌우 이동 · 중앙 분리 · 회전 이펙트
+// Tap = insert / edit the value at that point (empty answer deletes). 회전 이펙트: "spin -1 720" (종류 방향 길이).
+const CAM_PATH = {
+  rotation_deg: ["camera", "cam", "body", "rotation_deg"],
+  zoom_top: ["camera", "cam", "body", "zoom_top"],
+  zoom_bottom: ["camera", "cam", "body", "zoom_bottom"],
+  zoom_side: ["camera", "cam", "body", "zoom_side"],
+  center_split: ["camera", "cam", "body", "center_split"],
+  tilt: ["camera", "tilt"],
+  spin: ["camera", "cam", "pattern", "laser", "slam_event"],
+};
+function camGet(key, create) {
+  let o = doc.obj;
+  const path = CAM_PATH[key];
+  for (let i = 0; i < path.length; i++) {
+    const last = i === path.length - 1;
+    if (o[path[i]] === undefined) {
+      if (!create) return null;
+      o[path[i]] = last ? (key === "spin" ? {} : []) : {};
+    }
+    o = o[path[i]];
+  }
+  return o;
+}
+function camText(key) {
+  const v = camGet(key, true);
+  if (key === "spin") return JSON.stringify(v);
+  const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
+  return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
+}
+function markCam(key) {
+  if (!doc.camDirty.includes(key)) doc.camDirty.push(key);
+}
+function camValue(item, key) {
+  const v = item[1];
+  if (key === "tilt" && Array.isArray(v) && Array.isArray(v[1])) return v[0]; // [v, curve]
+  return Array.isArray(v) ? v[1] : v; // a slam [v, vf] shows its end value
+}
+$("camTool").onclick = () => selectMenuTool("camera");
+$("camParam").onchange = () => draw();
+function tapCamera(y) {
+  const key = $("camParam").value;
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  const tol = 14 / view.zoom;
+  const near = (sy) => Math.abs(sy - yToPulse(y)) < tol;
+  if (key === "spin") {
+    const ev = camGet("spin", false) ?? {};
+    let hitType = null;
+    let hitIdx = -1;
+    for (const [type, list] of Object.entries(ev)) {
+      const i = list.findIndex(([sy]) => near(sy));
+      if (i >= 0) [hitType, hitIdx] = [type, i];
+    }
+    const cur = hitType ? `${hitType} ${ev[hitType][hitIdx][1]} ${ev[hitType][hitIdx][2]}` : "spin 1 720";
+    const answer = prompt("회전 이펙트 (spin / half_spin / swing, 방향 1 / -1, 길이)", cur);
+    if (answer === null) return;
+    const before = snapshot();
+    const evs = camGet("spin", true);
+    const at = hitType ? evs[hitType][hitIdx][0] : py;
+    const extra = hitType ? evs[hitType][hitIdx][3] : undefined;
+    if (hitType) evs[hitType].splice(hitIdx, 1);
+    if (answer.trim()) {
+      const m = answer.trim().match(/^(spin|half_spin|swing)\s+(-?1)\s+(\d+)$/);
+      if (!m) {
+        restore(before);
+        return toast("회전 이펙트");
+      }
+      (evs[m[1]] ??= []).push(extra ? [at, Number(m[2]), Number(m[3]), extra] : [at, Number(m[2]), Number(m[3])]);
+      evs[m[1]].sort((a, b) => a[0] - b[0]);
+    }
+    for (const t of Object.keys(evs)) if (!evs[t].length) delete evs[t];
+    markCam("spin");
+    commit(before);
+    return;
+  }
+  const list = camGet(key, false) ?? [];
+  const hit = list.findIndex(([sy]) => near(sy));
+  const name = $("camParam").selectedOptions[0].textContent;
+  const answer = prompt(name, hit >= 0 ? String(camValue(list[hit], key)) : "");
+  if (answer === null) return;
+  const before = snapshot();
+  const arr = camGet(key, true);
+  const n = Number(answer.replace(",", "."));
+  const val = key === "tilt" && answer.trim() && !Number.isFinite(n) ? answer.trim() : n;
+  if (answer.trim() === "") {
+    if (hit < 0) return;
+    arr.splice(hit, 1);
+  } else if (typeof val === "number" && !Number.isFinite(val)) return toast(name);
+  else if (hit >= 0) {
+    const item = arr[hit];
+    if (key === "tilt" && Array.isArray(item[1]) && Array.isArray(item[1][1])) item[1] = [val, item[1][1]];
+    else item[1] = val;
+  } else arr.push([py, val]);
+  arr.sort((a, b) => a[0] - b[0]);
+  markCam(key);
+  commit(before);
+}
+/** Camera value at a pulse: linear between points; a slam [v, vf] continues from vf. tilt keywords count as 0. */
+function camAt(key, pulse) {
+  const list = camGet(key, false);
+  if (!Array.isArray(list) || !list.length) return 0;
+  const num = (x) => (typeof x === "number" ? x : 0);
+  const startV = (it) => (key === "tilt" && Array.isArray(it[1]) && Array.isArray(it[1][1]) ? num(it[1][0]) : Array.isArray(it[1]) ? num(it[1][0]) : num(it[1]));
+  const endV = (it) => (key === "tilt" && Array.isArray(it[1]) && Array.isArray(it[1][1]) ? num(it[1][0]) : Array.isArray(it[1]) ? num(it[1][1]) : num(it[1]));
+  if (pulse <= list[0][0]) return startV(list[0]);
+  for (let i = 0; i + 1 < list.length; i++) {
+    const a = list[i];
+    const b = list[i + 1];
+    if (pulse < b[0]) return endV(a) + ((startV(b) - endV(a)) * (pulse - a[0])) / (b[0] - a[0]);
+  }
+  return endV(list.at(-1));
+}
+function paintCamera(left, right) {
+  if (view.tool !== "camera") return;
+  const key = $("camParam").value;
+  ctx.font = "bold 10px system-ui";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffb347";
+  const mark = (y, label) => {
+    const sy = pulseToY(y);
+    if (sy < -20 || sy > H + 20) return;
+    ctx.fillRect(left, Math.round(sy), right - left, 1);
+    ctx.fillText(label, right - 2, sy + 1);
+  };
+  if (key === "spin") {
+    for (const [type, list] of Object.entries(camGet("spin", false) ?? {})) for (const [y, d, l] of list) mark(y, `${type} ${d} ${l}`);
+  } else for (const it of camGet(key, false) ?? []) mark(it[0], String(camValue(it, key)));
 }
 
 // gentle momentum after a scroll swipe

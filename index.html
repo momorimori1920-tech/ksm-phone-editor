@@ -112,7 +112,15 @@
         <button id="sUp" aria-label="선택 노트를 이동 ↑">↑</button>
         <button id="sDown" aria-label="선택 노트를 이동 ↓">↓</button>
       </div>
-      <div id="tbar" class="kbar tbar hidden"><span id="tbarName"></span><button id="tbarEnd">닫기</button></div>
+      <div id="tbar" class="kbar tbar hidden"><span id="tbarName"></span><select id="camParam" class="hidden">
+          <option value="rotation_deg">회전 각도</option>
+          <option value="tilt">기울기 이펙트</option>
+          <option value="zoom_top">레인 확대(상단)</option>
+          <option value="zoom_bottom">레인 확대(하단)</option>
+          <option value="zoom_side">레인 좌우 이동</option>
+          <option value="center_split">레인 중앙 분리</option>
+          <option value="spin">회전 이펙트</option>
+        </select><button id="tbarEnd">닫기</button></div>
       <div id="kbar" class="kbar hidden">
         <button id="kEnd">구간 끝</button>
         <button id="kWide" aria-label="레인 이탈" title="레인 이탈"><i class="ico w0"></i></button>
@@ -135,6 +143,7 @@
         <button id="testPlayBtn">테스트 플레이</button>
         <button id="stopTool"><i class="ico t14"></i> 화면 정지</button>
         <button id="speedTool">채보 속도</button>
+        <button id="camTool">카메라</button>
         <button id="metaBtn">채보 설정</button>
         <button id="saveBtn">저장</button>
         <button id="redoBtn">다시 실행</button>

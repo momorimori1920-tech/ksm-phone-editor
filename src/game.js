@@ -1,6 +1,7 @@
 // 테스트 플레이 view: the chart on a perspective lane drawn with KSM's own skin (imgs/*.gif).
 // The lane is drawn flat into an offscreen canvas (base.gif is 256px wide: LASER L | 4 BT | LASER R),
-// then projected row by row onto the screen. Camera effects, stops and scroll speed are not applied.
+// then projected row by row onto the screen. Camera (회전 각도 · 기울기 · 레인 확대 · 좌우 이동) is applied
+// approximately; 중앙 분리, 회전 이펙트, stops and scroll speed are not.
 
 const IMG = {};
 for (const name of ["base.gif", "bt_chip.gif", "bt_long.gif", "fx_chip.gif", "fx_long.gif", "cline.png", "bg.jpg"]) {
@@ -29,6 +30,7 @@ export function paintGame(ctx, W, H, state) {
     octx = off.getContext("2d");
   }
   const { notes, lasers, scroll, visible, measures } = state;
+  const cam = state.camera ?? {};
   const zy = (p) => TH - ((p - scroll) / visible) * TH; // pulse -> offscreen y (judge line at the bottom)
   const o = octx;
   o.imageSmoothingEnabled = false;
@@ -100,8 +102,14 @@ export function paintGame(ctx, W, H, state) {
     ctx.drawImage(bg, (W - bg.naturalWidth * s) / 2, (H - bg.naturalHeight * s) / 2, bg.naturalWidth * s, bg.naturalHeight * s);
   }
   const judgeY = H * 0.82;
-  const horizonY = H * 0.12;
-  const nearW = Math.min(W * 0.98, H * 0.62);
+  const horizonY = H * (0.12 - (cam.zoom_top ?? 0) / 1000);
+  const nearW = Math.min(W * 0.98, H * 0.62) * Math.max(0.3, 1 + (cam.zoom_bottom ?? 0) / 200);
+  const shiftX = ((cam.zoom_side ?? 0) / 100) * nearW * 0.5;
+  const angle = (((cam.rotation_deg ?? 0) + (cam.tilt ?? 0) * 10) * Math.PI) / 180;
+  ctx.save();
+  ctx.translate(W / 2 + shiftX, judgeY);
+  ctx.rotate(angle);
+  ctx.translate(-W / 2, -judgeY);
   const D = 0.6; // camera distance: smaller = stronger perspective
   ctx.imageSmoothingEnabled = true;
   for (let sy = Math.floor(horizonY); sy < H; sy++) {
@@ -113,10 +121,12 @@ export function paintGame(ctx, W, H, state) {
     if (srcY < 0 || srcY >= TH + 120) continue;
     const scale = D / (D + t);
     const w = nearW * scale;
-    ctx.drawImage(off, 0, Math.min(TH - 1, Math.max(0, Math.floor(srcY))), TW, 1, (W - w) / 2, sy, w, 1);
+    if (srcY < TH) ctx.drawImage(off, 0, Math.max(0, Math.floor(srcY)), TW, 1, (W - w) / 2, sy, w, 1);
+    else if (ok(IMG["base.gif"])) ctx.drawImage(IMG["base.gif"], 0, 1000, TW, 1, (W - w) / 2, sy, w, 1); // lane below the judge line: no notes
   }
   if (ok(IMG["cline.png"])) {
     const cw = nearW * 1.05;
     ctx.drawImage(IMG["cline.png"], (W - cw) / 2, judgeY - 13, cw, 26);
   }
+  ctx.restore();
 }
