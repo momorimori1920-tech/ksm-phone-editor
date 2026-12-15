@@ -666,7 +666,13 @@ canvas.addEventListener("pointerdown", (e) => {
       editTimeSig(y);
     }, LONG_PRESS_MS);
   } else if (knobSide() >= 0) {
-    const hit = laserAt(x, y, knobSide());
+    const ch = active && active.side === knobSide() && curveHandles(active.sec).find((h) => Math.hypot(h.x - x, h.y - y) < 18);
+    const hit = !ch && laserAt(x, y, knobSide());
+    if (ch) {
+      gesture = { ...gesture, mode: "kcurve", kc: { sec: active.sec, idx: ch.idx }, before: snapshot() };
+      velocity = 0;
+      return;
+    }
     if (hit) {
       gesture = { ...gesture, mode: "kmove", km: hit, before: snapshot(), moved: false };
       active = { side: hit.side, sec: hit.sec };
@@ -727,6 +733,7 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawMove(e, rect);
+  if (gesture.mode === "kcurve") return bendCurve(e, rect);
   if (gesture.mode === "stopdrag") {
     const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(e.clientY - rect.top), view.grid);
     gesture.stop.l = Math.max(0, p - gesture.stop.y);
@@ -785,6 +792,12 @@ function endPointer(e) {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawEnd();
+  if (gesture.mode === "kcurve") {
+    const before = gesture.before;
+    gesture = null;
+    commit(before);
+    return;
+  }
   if (gesture.mode === "stopdrag") {
     const { stop, before } = gesture;
     gesture = null;
@@ -947,6 +960,19 @@ function paintLasers() {
       }
     }
   });
+  // curve handles of the section being edited: drag to bend a segment (kson curve)
+  if (active && side === active.side) {
+    for (const h of curveHandles(active.sec)) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y - 7);
+      ctx.lineTo(h.x + 7, h.y);
+      ctx.lineTo(h.x, h.y + 7);
+      ctx.lineTo(h.x - 7, h.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   if (gesture?.mode === "kdraw" && gesture.kd.end) {
     const { k, start, end } = gesture.kd;
     strokeKnob(k, [start, end], 0.9);
@@ -966,6 +992,44 @@ function laserAt(x, y, only) {
     }
   });
   return best;
+}
+
+/** Midpoint handle of every bendable segment (a curve needs both time and position to change). */
+function curveHandles(sec) {
+  const pts = absPts(sec);
+  const out = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (a.y === b.y || a.v === b.v) continue;
+    const xa = kx(a.v, a.w);
+    const xb = kx(b.v, b.w);
+    const ya = pulseToY(a.y);
+    const yb = pulseToY(b.y);
+    const [ca, cb] = a.curve ?? [0.5, 0.5];
+    const cx = xa + (xb - xa) * cb;
+    const cy = ya + (yb - ya) * ca;
+    out.push({ idx: i, x: 0.25 * xa + 0.5 * cx + 0.25 * xb, y: 0.25 * ya + 0.5 * cy + 0.25 * yb, xa, xb, ya, yb });
+  }
+  return out;
+}
+function bendCurve(e, rect) {
+  const { sec, idx } = gesture.kc;
+  const h = curveHandles(sec).find((x) => x.idx === idx);
+  if (!h) return;
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  // handle = curve midpoint = (P0 + 2C + P1) / 4  =>  C = 2M - (P0 + P1) / 2
+  const cx = 2 * mx - (h.xa + h.xb) / 2;
+  const cy = 2 * my - (h.ya + h.yb) / 2;
+  const clamp = (v) => Math.min(1, Math.max(0, Math.round(v * 100) / 100));
+  const a = clamp((cy - h.ya) / (h.yb - h.ya));
+  const b = clamp((cx - h.xa) / (h.xb - h.xa));
+  const p = sec.pts[idx];
+  if (Math.abs(a - b) < 0.03) delete p.curve; // straight again
+  else p.curve = [a, b];
+  sec.dirty = true;
+  draw();
 }
 
 function dropSection(side, sec) {
