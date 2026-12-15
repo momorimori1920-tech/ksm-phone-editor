@@ -15,7 +15,7 @@ async function listAll(prefix) {
   return out;
 }
 
-export default async function handler(request) {
+async function handler(request) {
   try {
     if (request.method === "GET") {
       const blobs = await listAll("songs/");
@@ -44,3 +44,6 @@ export default async function handler(request) {
     return Response.json({ error: e?.message || String(e) }, { status: 500 });
   }
 }
+
+export const GET = handler;
+export const POST = handler;

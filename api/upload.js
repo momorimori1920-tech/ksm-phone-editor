@@ -2,8 +2,7 @@
 // Open by design: the store is public and only the owner knows the address.
 import { handleUpload } from "@vercel/blob/client";
 
-export default async function handler(request) {
-  if (request.method !== "POST") return new Response("", { status: 405 });
+export async function POST(request) {
   try {
     const body = await request.json();
     const json = await handleUpload({
