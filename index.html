@@ -92,12 +92,20 @@
     <!-- editor -->
     <section id="editor" class="screen hidden">
       <canvas id="chart"></canvas>
+      <div id="sbar" class="kbar sbar hidden">
+        <button id="sCopy">복사</button>
+        <button id="sCut">잘라내기</button>
+        <button id="sPaste">붙여넣기</button>
+        <button id="sDel">삭제</button>
+        <button id="sMirror">좌우 반전</button>
+      </div>
       <div id="kbar" class="kbar hidden">
         <button id="kEnd">구간 끝</button>
         <button id="kWide" aria-label="레인 이탈" title="레인 이탈"><i class="ico w0"></i></button>
         <button id="kGrid">5칸</button>
       </div>
       <nav class="toolbar">
+        <button data-tool="select" class="tool" aria-label="선택" title="선택"><i class="ico e0"></i></button>
         <button data-tool="bt" class="tool on" aria-label="BT 노트" title="BT 노트"><i class="ico t1"></i></button>
         <button data-tool="fx" class="tool" aria-label="FX 노트" title="FX 노트"><i class="ico t3"></i></button>
         <button data-tool="knobL" class="tool kl" aria-label="왼쪽(파랑) LASER" title="왼쪽(파랑) LASER"><i class="ico t5"></i></button>

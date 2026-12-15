@@ -575,6 +575,7 @@ function paint() {
   }
 
   paintBpm(left, right);
+  paintSelection(left, right);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -634,6 +635,16 @@ canvas.addEventListener("pointerdown", (e) => {
   gesture = { mode: "pending", x0: e.clientX, y0: e.clientY, x, y, scroll0: view.scroll, t0: performance.now() };
   if (view.tool === "bt" || view.tool === "fx") {
     gesture.timer = setTimeout(() => startLong(x, y), LONG_PRESS_MS);
+  } else if (view.tool === "select") {
+    gesture.timer = setTimeout(() => {
+      if (gesture?.mode !== "pending") return;
+      const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+      gesture.mode = "srange";
+      selection = { a: p, b: p };
+      navigator.vibrate?.(15);
+      refreshKbar();
+      draw();
+    }, LONG_PRESS_MS);
   } else if (view.tool === "tempo") {
     gesture.timer = setTimeout(() => {
       if (gesture?.mode !== "pending") return;
@@ -703,6 +714,13 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawMove(e, rect);
+  if (gesture.mode === "srange") {
+    const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(e.clientY - rect.top), view.grid);
+    selection.b = p;
+    if (e.clientY - rect.top < 60) view.scroll += 8 / view.zoom;
+    draw();
+    return;
+  }
   if (gesture.mode === "pending" && Math.hypot(dx, dy) > MOVE_PX) {
     clearTimeout(gesture.timer);
     gesture.mode = "scroll";
@@ -747,6 +765,13 @@ function endPointer(e) {
     return;
   }
   if (gesture.mode === "kdraw") return knobDrawEnd();
+  if (gesture.mode === "srange") {
+    if (selection.b < selection.a) [selection.a, selection.b] = [selection.b, selection.a];
+    gesture = null;
+    refreshKbar();
+    draw();
+    return;
+  }
   if (gesture.mode === "pending" && e.type === "pointerup") tap(gesture.x, gesture.y);
   else if (gesture.mode === "long") {
     doc.notes[gesture.kind][gesture.lane].push(gesture.note);
@@ -767,6 +792,7 @@ canvas.addEventListener("pointercancel", endPointer);
 function tap(x, y) {
   if (view.tool === "knobL" || view.tool === "knobR") return tapKnob(view.tool === "knobL" ? 0 : 1, x, y);
   if (view.tool === "tempo") return tapBpm(y);
+  if (view.tool === "select") return tapSelect(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1045,6 +1071,14 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
+  const sel = view.tool === "select";
+  if ($("sbar").classList.contains("hidden") === sel) {
+    $("sbar").classList.toggle("hidden", !sel);
+    if (doc) requestAnimationFrame(resize);
+  }
+  if (!sel) selection = null;
+  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = !(selection && selection.b > selection.a);
+  $("sPaste").disabled = !(selection && clipboard);
   const knob = knobSide() >= 0;
   if ($("kbar").classList.contains("hidden") === knob) {
     $("kbar").classList.toggle("hidden", !knob);
@@ -1247,6 +1281,122 @@ $("metaOk").onclick = () => {
   }
   show("editor");
 };
+
+// ---------------------------------------------------------------- 선택 (범위 선택 · 복사 · 잘라내기 · 붙여넣기 · 삭제 · 좌우 반전)
+// Phone: tap = range start (and paste position), tap again lower/higher = range end, long press + drag = range.
+// A range covers BT · FX notes starting in it and LASER sections starting in it.
+let selection = null; // { a, b } pulses
+let clipboard = null; // { len, notes: {bt, fx}, lasers } relative to 0
+function tapSelect(y) {
+  const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  if (!selection || selection.b !== selection.a) selection = { a: p, b: p };
+  else if (p !== selection.a) selection = { a: Math.min(p, selection.a), b: Math.max(p, selection.a) };
+  else selection = null;
+  refreshKbar();
+  draw();
+}
+const inSel = (y) => y >= selection.a && y < selection.b;
+function copySel() {
+  const rel = (n) => ({ y: n.y - selection.a, l: n.l });
+  clipboard = {
+    len: selection.b - selection.a,
+    notes: {
+      bt: doc.notes.bt.map((lane) => lane.filter((n) => inSel(n.y)).map(rel)),
+      fx: doc.notes.fx.map((lane) => lane.filter((n) => inSel(n.y)).map(rel)),
+    },
+    lasers: doc.lasers.map((side) =>
+      side.filter((sec) => inSel(sec.y)).map((sec) => ({ y: sec.y - selection.a, w: sec.w, pts: JSON.parse(JSON.stringify(sec.pts)) })),
+    ),
+  };
+}
+function deleteSel() {
+  for (const kind of ["bt", "fx"]) doc.notes[kind] = doc.notes[kind].map((lane) => lane.filter((n) => !inSel(n.y)));
+  doc.lasers = doc.lasers.map((side) => side.filter((sec) => !inSel(sec.y)));
+  active = null;
+}
+function pasteAt(at) {
+  let skipped = 0;
+  clipboard.notes.bt.forEach((lane, i) => {
+    for (const n of lane) {
+      if (canPlace(doc.notes.bt[i], at + n.y, n.l)) doc.notes.bt[i].push({ y: at + n.y, l: n.l });
+      else skipped++;
+    }
+    doc.notes.bt[i].sort((a, b) => a.y - b.y);
+  });
+  clipboard.notes.fx.forEach((lane, i) => {
+    for (const n of lane) {
+      if (canPlace(doc.notes.fx[i], at + n.y, n.l)) doc.notes.fx[i].push({ y: at + n.y, l: n.l });
+      else skipped++;
+    }
+    doc.notes.fx[i].sort((a, b) => a.y - b.y);
+  });
+  clipboard.lasers.forEach((side, k) => {
+    for (const c of side) {
+      const sec = { y: at + c.y, w: c.w, pts: JSON.parse(JSON.stringify(c.pts)), src: null, dirty: true };
+      const end = sectionEnd(sec);
+      if (doc.lasers[k].some((o) => o.y <= end && sectionEnd(o) >= sec.y)) skipped++;
+      else doc.lasers[k].push(sec);
+    }
+    doc.lasers[k].sort((a, b) => a.y - b.y);
+  });
+  if (skipped) toast("겹칩니다");
+}
+$("sCopy").onclick = () => {
+  copySel();
+  refreshKbar();
+};
+$("sCut").onclick = () => {
+  const before = snapshot();
+  copySel();
+  deleteSel();
+  commit(before);
+  refreshKbar();
+};
+$("sDel").onclick = () => {
+  const before = snapshot();
+  deleteSel();
+  commit(before);
+};
+$("sPaste").onclick = () => {
+  if (!clipboard || !selection) return;
+  const before = snapshot();
+  pasteAt(selection.a);
+  selection = { a: selection.a, b: selection.a + clipboard.len };
+  commit(before);
+  refreshKbar();
+};
+$("sMirror").onclick = () => {
+  const before = snapshot();
+  const take = (lane) => lane.filter((n) => inSel(n.y));
+  const keep = (lane) => lane.filter((n) => !inSel(n.y));
+  const bt = doc.notes.bt.map(take);
+  const fx = doc.notes.fx.map(take);
+  doc.notes.bt = doc.notes.bt.map((lane, i) => [...keep(lane), ...bt[3 - i]].sort((a, b) => a.y - b.y));
+  doc.notes.fx = doc.notes.fx.map((lane, i) => [...keep(lane), ...fx[1 - i]].sort((a, b) => a.y - b.y));
+  const ls = doc.lasers.map((side) => side.filter((sec) => inSel(sec.y)));
+  doc.lasers = doc.lasers.map((side, k) =>
+    [
+      ...side.filter((sec) => !inSel(sec.y)),
+      ...ls[1 - k].map((sec) => {
+        sec.pts = sec.pts.map((p) => ({ ...p, v: Math.round((1 - p.v) * 1e6) / 1e6 }));
+        sec.dirty = true;
+        return sec;
+      }),
+    ].sort((a, b) => a.y - b.y),
+  );
+  active = null;
+  commit(before);
+};
+function paintSelection(left, right) {
+  if (!selection) return;
+  const y0 = pulseToY(selection.a);
+  const y1 = pulseToY(selection.b);
+  ctx.fillStyle = "rgba(79,179,255,0.18)";
+  if (selection.b > selection.a) ctx.fillRect(left, y1, right - left, y0 - y1);
+  ctx.fillStyle = "#4fb3ff";
+  ctx.fillRect(left - 8, Math.round(y0) - 1, right - left + 16, 2);
+  if (selection.b > selection.a) ctx.fillRect(left - 8, Math.round(y1) - 1, right - left + 16, 2);
+}
 
 // gentle momentum after a scroll swipe
 let velocity = 0;
