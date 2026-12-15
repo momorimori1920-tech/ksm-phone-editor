@@ -10,7 +10,8 @@
 - 노브(LASER, K-Shoot Editor 방식): 톡 = 점, 같은 높이에 점 두 개 = 직각, 길게 눌러 끌기 = LASER 그리기, 점 잡고 끌기 = 이동. 구간 끝, 레인 이탈(×2, 폰에서는 같은 폭으로 그리고 ×2 표시), 위치 격자 5/9/51칸. 수정한 구간만 다시 쓰고 나머지 글자는 그대로.
 - 스킨: `skin/` = KSM 폴더 imgs/editor 그림(노트 · 롱 FX · LASER 표시 · 도구 아이콘), 9-slice로 그림
 - BPM / 박자(메뉴): 톡 = BPM 변경, 길게 = 박자 변경. 재생(메뉴): 현재 위치부터 음원과 함께 스크롤
-- 기능 진행표: `docs/kse-features.md`
+- 기능 진행표: `docs/kse-features.md` (무엇이 되고 안 되는지는 여기)
+- `src/game.js`, `skin/game/` : 테스트 플레이(KSM imgs). `skin/se/` : 직각음 · ASSIST TICK (KSM se)
 - `test/laser-roundtrip.mjs` : songs 폴더 전체 kson으로 노브 왕복 시험 (`node test/laser-roundtrip.mjs 폴더`)
 - `test/roundtrip.mjs` : 실제 kson 파일로 왕복 시험 (`node test/roundtrip.mjs 파일들...`)
 - `docs/kse-korean-strings.json` : K-Shoot Editor v2.2.1 한국어 번역 문구 전체 (화면 문구는 여기를 따른다)
