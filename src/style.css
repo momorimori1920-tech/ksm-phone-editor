@@ -257,6 +257,7 @@ button,
   image-rendering: pixelated;
   background-repeat: no-repeat;
 }
+.ico.t0 { background-image: url(../skin/targets.gif); background-size: 480px 32px; background-position: 0 0; }
 .ico.t1, .ico.t3, .ico.t5, .ico.t6 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
 .ico.t1 { background-position: -32px 0; }
 .ico.t3 { background-position: -96px 0; }

@@ -269,3 +269,17 @@ export function writeLasers(text, lasers) {
 
 /** Absolute pulse where a section ends. */
 export const sectionEnd = (sec) => sec.y + (sec.pts.at(-1)?.ry ?? 0);
+
+// ---- beat (BPM / 박자) -----------------------------------------------------------------------
+/** Rewrite beat.bpm and beat.time_sig; the rest of "beat" (scroll_speed, stop, ...) stays as is. */
+export function writeBeat(text, beat) {
+  const bom = text.startsWith("﻿") ? "﻿" : "";
+  let s = bom ? text.slice(1) : text;
+  const root = skipWs(s, 0);
+  if (!members(s, root).list.find((m) => m.key === "beat")) s = setMember(s, root, "beat", "{}");
+  const bpm = `[${beat.bpm.map(([y, v]) => `[${y},${f1(v)}]`).join(",")}]`;
+  s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "bpm", bpm);
+  const sig = `[${beat.time_sig.map(([i, [n, d]]) => `[${i},[${n},${d}]]`).join(",")}]`;
+  s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "time_sig", sig);
+  return bom + s;
+}

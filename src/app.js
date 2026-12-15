@@ -1,4 +1,4 @@
-import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeLasers, writeNotes } from "./kson.js";
+import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes } from "./kson.js";
 import { measureStarts, secondsToPulse, snap } from "./timing.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
@@ -54,6 +54,7 @@ function persist() {
       text: doc.text,
       notes: doc.notes,
       lasers: doc.lasers,
+      beat: doc.beatDirty ? doc.obj.beat : undefined,
       name: doc.name,
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
@@ -93,8 +94,9 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, lasers, name, audioName = "", durationPulses = 0, remote, keepView }) {
+function openDoc({ id, text, notes, lasers, beat, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
+  if (beat) obj.beat = beat;
   doc = {
     id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     text,
@@ -105,6 +107,7 @@ function openDoc({ id, text, notes, lasers, name, audioName = "", durationPulses
     audioName,
     durationPulses,
     remote,
+    beatDirty: Boolean(beat),
   };
   undo = [];
   redo = [];
@@ -278,12 +281,15 @@ $("formMake").onclick = () => {
 
 // ---------------------------------------------------------------- editing
 function snapshot() {
-  return JSON.stringify({ notes: doc.notes, lasers: doc.lasers });
+  return JSON.stringify({ notes: doc.notes, lasers: doc.lasers, beat: doc.beatDirty ? doc.obj.beat : null });
 }
 function restore(snap) {
   const o = JSON.parse(snap);
   doc.notes = o.notes;
   doc.lasers = o.lasers;
+  if (o.beat) doc.obj.beat = o.beat;
+  else if (doc.beatDirty) doc.obj.beat = JSON.parse(doc.text.replace(/^\uFEFF/, "")).beat;
+  doc.beatDirty = Boolean(o.beat);
   active = null;
   refreshKbar();
 }
@@ -327,6 +333,13 @@ $("gridBtn").onclick = () => {
   draw();
 };
 $("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
+$("tempoBtn").onclick = () => {
+  view.tool = "tempo";
+  finishActive();
+  for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.remove("on");
+  $("menu").classList.add("hidden");
+  draw();
+};
 $("menuClose").onclick = () => $("menu").classList.add("hidden");
 $("homeBtn").onclick = () => {
   $("menu").classList.add("hidden");
@@ -335,6 +348,8 @@ $("homeBtn").onclick = () => {
 $("saveBtn").onclick = async () => {
   finishActive();
   doc.text = writeLasers(writeNotes(doc.text, doc.notes), doc.lasers);
+  if (doc.beatDirty) doc.text = writeBeat(doc.text, doc.obj.beat);
+  doc.beatDirty = false;
   doc.obj = JSON.parse(doc.text.replace(/^﻿/, ""));
   doc.lasers = readLasers(doc.text);
   if (doc.remote) {
@@ -554,6 +569,8 @@ function paint() {
     ctx.strokeRect(x, pulseToY(note.y + note.l), w, Math.max(CHIP, pulseToY(note.y) - pulseToY(note.y + note.l)));
   }
 
+  paintBpm(left, right);
+
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
   ctx.fillRect(left - 6, H - JUDGE_FROM_BOTTOM, right - left + 12, 2);
@@ -610,6 +627,13 @@ canvas.addEventListener("pointerdown", (e) => {
   gesture = { mode: "pending", x0: e.clientX, y0: e.clientY, x, y, scroll0: view.scroll, t0: performance.now() };
   if (view.tool === "bt" || view.tool === "fx") {
     gesture.timer = setTimeout(() => startLong(x, y), LONG_PRESS_MS);
+  } else if (view.tool === "tempo") {
+    gesture.timer = setTimeout(() => {
+      if (gesture?.mode !== "pending") return;
+      gesture.mode = "done";
+      navigator.vibrate?.(15);
+      editTimeSig(y);
+    }, LONG_PRESS_MS);
   } else if (knobSide() >= 0) {
     const hit = laserAt(x, y, knobSide());
     if (hit) {
@@ -731,6 +755,7 @@ canvas.addEventListener("pointercancel", endPointer);
 
 function tap(x, y) {
   if (view.tool === "knobL" || view.tool === "knobR") return tapKnob(view.tool === "knobL" ? 0 : 1, x, y);
+  if (view.tool === "tempo") return tapBpm(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1004,6 +1029,81 @@ $("kGrid").onclick = () => {
   refreshKbar();
   persist();
 };
+
+// ---------------------------------------------------------------- BPM / 박자 (K-Shoot Editor: 클릭 = BPM 변경 삽입, Ctrl+클릭 = 박자 변경 삽입)
+// Phone: tap = BPM, long press = 박자. An existing change is edited; an empty answer removes it.
+function beatOf() {
+  const b = doc.obj.beat ?? (doc.obj.beat = {});
+  if (typeof b.bpm === "number") b.bpm = [[0, b.bpm]];
+  b.bpm ??= [[0, 120]];
+  b.time_sig ??= [[0, [4, 4]]];
+  return b;
+}
+function bpmAt(pulse) {
+  let v = beatOf().bpm[0][1];
+  for (const [y, b] of beatOf().bpm) if (y <= pulse) v = b;
+  return v;
+}
+function tapBpm(y) {
+  const beat = beatOf();
+  const measures = measureStarts(doc.obj, chartEnd());
+  const py = snap(measures, yToPulse(y), view.grid);
+  const tol = 14 / view.zoom;
+  const hit = beat.bpm.findIndex(([by]) => Math.abs(by - yToPulse(y)) < tol);
+  const at = hit >= 0 ? beat.bpm[hit][0] : py;
+  const cur = hit >= 0 ? beat.bpm[hit][1] : bpmAt(py);
+  const answer = prompt("BPM:", String(cur));
+  if (answer === null) return;
+  const before = snapshot();
+  const v = Number(answer.replace(",", "."));
+  if (answer.trim() === "" || v === 0) {
+    if (hit <= 0 || at === 0) return; // the first BPM stays
+    beat.bpm.splice(hit, 1);
+  } else if (!(v > 0)) return toast("BPM을 확인해 주십시오");
+  else if (hit >= 0) beat.bpm[hit][1] = v;
+  else beat.bpm.push([at, v]);
+  beat.bpm.sort((a, b) => a[0] - b[0]);
+  doc.beatDirty = true;
+  commit(before);
+}
+function editTimeSig(y) {
+  const beat = beatOf();
+  const p = yToPulse(y);
+  const measures = measureStarts(doc.obj, Math.max(chartEnd(), p));
+  let m = measures[0];
+  for (const it of measures) if (it.pulse <= p) m = it;
+  const hit = beat.time_sig.findIndex(([i]) => i === m.idx);
+  const answer = prompt(`${m.idx + 1} 박자`, `${m.sig[0]}/${m.sig[1]}`);
+  if (answer === null) return;
+  const before = snapshot();
+  if (answer.trim() === "") {
+    if (hit <= 0) return;
+    beat.time_sig.splice(hit, 1);
+  } else {
+    const mm = answer.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+    const n = mm && Number(mm[1]);
+    const d = mm && Number(mm[2]);
+    if (!mm || !(n >= 1 && n <= 99) || ![1, 2, 4, 8, 16, 32, 64].includes(d)) return toast("박자");
+    if (hit >= 0) beat.time_sig[hit][1] = [n, d];
+    else beat.time_sig.push([m.idx, [n, d]]);
+  }
+  beat.time_sig.sort((a, b) => a[0] - b[0]);
+  doc.beatDirty = true;
+  commit(before);
+}
+function paintBpm(left, right) {
+  const bpms = Array.isArray(doc.obj.beat?.bpm) ? doc.obj.beat.bpm : [[0, doc.obj.beat?.bpm ?? 120]];
+  ctx.font = "bold 11px system-ui";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  for (const [y, v] of bpms) {
+    const sy = pulseToY(y);
+    if (sy < -20 || sy > H + 20) continue;
+    ctx.fillStyle = view.tool === "tempo" ? "#7be07b" : "rgba(123,224,123,0.6)";
+    ctx.fillRect(left, Math.round(sy), right - left, 2);
+    ctx.fillText(String(v), right + 3 > W - 30 ? left + 2 : right + 3, sy - 1);
+  }
+}
 
 // gentle momentum after a scroll swipe
 let velocity = 0;
