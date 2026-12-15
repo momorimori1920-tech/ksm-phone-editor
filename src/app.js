@@ -94,7 +94,7 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, lasers, beat, audioUrl = "", name, audioName = "", durationPulses = 0, remote, keepView }) {
+function openDoc({ id, text, notes, lasers, beat, audioUrl = "", songFiles = {}, name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   if (beat) obj.beat = beat;
   doc = {
@@ -109,6 +109,7 @@ function openDoc({ id, text, notes, lasers, beat, audioUrl = "", name, audioName
     remote,
     beatDirty: Boolean(beat),
     audioUrl,
+    songFiles,
   };
   stopPlay();
   undo = [];
@@ -216,6 +217,7 @@ async function openRemote(song, file) {
       durationPulses,
       remote: { sid: song.sid, name: file.name },
       audioUrl: audio?.url || "",
+      songFiles: Object.fromEntries(song.files.map((f) => [f.name, f.url])),
     });
   } catch {
     toast("파일을 열지 못했습니다");
@@ -1184,7 +1186,54 @@ function paintBpm(left, right) {
 }
 
 // ---------------------------------------------------------------- 재생 (preview from the current position)
+// Sounds while playing: 직각음 (KSM default se/chokkaku.wav, or the chart's own slam_event file) and
+// FX chip key sounds (key_sound.fx.chip_event), taken from the song's files in 서버 보관함.
 let player = null;
+let actx = null;
+const buffers = new Map(); // url -> Promise<AudioBuffer|null>
+function loadBuffer(url) {
+  if (!url) return Promise.resolve(null);
+  if (!buffers.has(url))
+    buffers.set(
+      url,
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => actx.decodeAudioData(b))
+        .catch(() => null),
+    );
+  return buffers.get(url);
+}
+function soundEvents() {
+  const o = doc.obj;
+  const ev = []; // { y, url, vol }
+  const ks = o.audio?.key_sound ?? {};
+  const volAt = (list, y, def) => {
+    let v = def;
+    for (const [py, vv] of list ?? []) if (py <= y) v = vv;
+    return v;
+  };
+  const slamFile = new Map();
+  for (const [file, ys] of Object.entries(ks.laser?.slam_event ?? {})) for (const y of ys) slamFile.set(y, file);
+  for (const side of doc.lasers)
+    for (const sec of side)
+      sec.pts.forEach((p, i) => {
+        const q = sec.pts[i + 1];
+        if (!q || q.ry !== p.ry || q.v === p.v) return;
+        const y = sec.y + p.ry;
+        const file = slamFile.get(y);
+        ev.push({ y, url: (file && doc.songFiles?.[file]) || "skin/se/chokkaku.wav", vol: volAt(ks.laser?.vol, y, 0.5) });
+      });
+  for (const [file, lanes] of Object.entries(ks.fx?.chip_event ?? {})) {
+    const url = doc.songFiles?.[file];
+    if (!url) continue;
+    for (const lane of lanes ?? [])
+      for (const e of lane ?? []) {
+        const [y, opt] = Array.isArray(e) ? e : [e, {}];
+        ev.push({ y, url, vol: opt?.vol ?? 1 });
+      }
+  }
+  return ev.map((e) => ({ ...e, t: pulseToSeconds(o, e.y) })).sort((a, b) => a.t - b.t);
+}
 function stopPlay() {
   if (!player) return;
   player.audio.pause();
@@ -1192,17 +1241,36 @@ function stopPlay() {
   player = null;
   $("playBtn").textContent = "재생";
 }
-function startPlay() {
+async function startPlay() {
   // a resumed or file-opened chart has no audio on this device: server charts and new charts do
   if (!doc.audioUrl) return toast("음원 없음");
+  actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  actx.resume?.();
   const audio = new Audio(doc.audioUrl);
   const offset = (doc.obj.audio?.bgm?.offset ?? 0) / 1000;
-  audio.currentTime = Math.max(0, pulseToSeconds(doc.obj, view.scroll) + offset);
-  player = { audio, raf: 0 };
+  const startT = Math.max(0, pulseToSeconds(doc.obj, view.scroll));
+  audio.currentTime = Math.max(0, startT + offset);
+  const events = soundEvents().filter((e) => e.t >= startT - 0.01);
+  for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
+  player = { audio, raf: 0, events, next: 0 };
   $("playBtn").textContent = "정지";
   const tick = () => {
     if (!player) return;
-    view.scroll = Math.max(0, secondsToPulse(doc.obj, Math.max(0, audio.currentTime - offset)));
+    const t = Math.max(0, audio.currentTime - offset);
+    view.scroll = Math.max(0, secondsToPulse(doc.obj, t));
+    while (player.next < events.length && events[player.next].t <= t + 0.01) {
+      const e = events[player.next++];
+      if (t - e.t > 0.15) continue; // too late (e.g. after a stall): skip
+      loadBuffer(e.url).then((buf) => {
+        if (!buf || !player) return;
+        const src = actx.createBufferSource();
+        const g = actx.createGain();
+        g.gain.value = e.vol;
+        src.buffer = buf;
+        src.connect(g).connect(actx.destination);
+        src.start();
+      });
+    }
     paint();
     player.raf = requestAnimationFrame(tick);
   };
