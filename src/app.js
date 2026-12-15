@@ -599,6 +599,7 @@ function paint() {
   paintCamera(left, right);
   paintComments(left);
   paintSlamMarks(left, right);
+  if (view.tool === "fxse" || view.tool === "fx") paintFxSe(left, laneW);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -862,6 +863,7 @@ function tap(x, y) {
   if (view.tool === "camera") return tapCamera(y);
   if (view.tool === "comment") return tapComment(y);
   if (view.tool === "slam") return tapSlam(y);
+  if (view.tool === "fxse") return tapFxSe(x, y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1191,7 +1193,7 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
-  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석", slam: "직각음" }[view.tool];
+  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석", slam: "직각음", fxse: "칩 FX 효과음" }[view.tool];
   $("camParam").classList.toggle("hidden", view.tool !== "camera");
   $("slamParam").classList.toggle("hidden", view.tool !== "slam");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
@@ -1793,6 +1795,7 @@ function camSnap() {
 const CAM_PATH = {
   comment: ["editor", "comment"],
   slam_type: ["audio", "key_sound", "laser", "slam_event"],
+  fx_se: ["audio", "key_sound", "fx", "chip_event"],
   slam_vol: ["audio", "key_sound", "laser", "vol"],
   rotation_deg: ["camera", "cam", "body", "rotation_deg"],
   zoom_top: ["camera", "cam", "body", "zoom_top"],
@@ -1809,7 +1812,7 @@ function camGet(key, create) {
     const last = i === path.length - 1;
     if (o[path[i]] === undefined) {
       if (!create) return null;
-      o[path[i]] = last ? (key === "spin" || key === "slam_type" ? {} : []) : {};
+      o[path[i]] = last ? (key === "spin" || key === "slam_type" || key === "fx_se" ? {} : []) : {};
     }
     o = o[path[i]];
   }
@@ -1817,7 +1820,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin" || key === "comment" || key === "slam_type") return JSON.stringify(v);
+  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se") return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -1832,6 +1835,59 @@ function camValue(item, key) {
 $("camTool").onclick = () => selectMenuTool("camera");
 $("commentTool").onclick = () => selectMenuTool("comment");
 $("slamTool").onclick = () => selectMenuTool("slam");
+$("fxSeTool").onclick = () => selectMenuTool("fxse");
+// 칩 FX 효과음: tap an FX chip, answer "파일명 볼륨%" (e.g. "hey.wav 75"); empty answer removes it.
+// The file must be among the song's files (서버 보관함) for 재생 to sound it.
+function fxSeAt(lane, y) {
+  for (const [file, lanes] of Object.entries(camGet("fx_se", false) ?? {})) {
+    const i = (lanes?.[lane] ?? []).findIndex((e) => (Array.isArray(e) ? e[0] : e) === y);
+    if (i >= 0) return { file, i, vol: Array.isArray(lanes[lane][i]) ? lanes[lane][i][1]?.vol ?? 1 : 1 };
+  }
+  return null;
+}
+function tapFxSe(x, y) {
+  const { left, laneW } = lanesBox();
+  const col = Math.floor((x - left) / laneW);
+  if (col < 0 || col > 3) return;
+  const lane = col < 2 ? 0 : 1;
+  const p = yToPulse(y);
+  const tol = 14 / view.zoom;
+  const note = doc.notes.fx[lane].find((n) => n.l === 0 && Math.abs(n.y - p) < tol);
+  if (!note) return toast("칩 FX 노트");
+  const cur = fxSeAt(lane, note.y);
+  const files = Object.keys(doc.songFiles ?? {}).filter((f) => /\.(wav|ogg|mp3)$/i.test(f) && f !== doc.audioName);
+  const answer = prompt(`칩 FX 효과음 (파일명 볼륨%)${files.length ? `\n${files.join(", ")}` : ""}`, cur ? `${cur.file} ${Math.round(cur.vol * 100)}` : "");
+  if (answer === null) return;
+  const before = snapshot();
+  const ev = camGet("fx_se", true);
+  if (cur) ev[cur.file][lane].splice(cur.i, 1);
+  const m = answer.trim().match(/^(.+?)(?:\s+(\d+))?$/);
+  if (answer.trim() && m) {
+    const vol = m[2] ? Number(m[2]) / 100 : 1;
+    const lanes = (ev[m[1]] ??= [[], []]);
+    lanes[lane].push(vol === 1 ? note.y : [note.y, { vol }]);
+    lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
+  }
+  for (const f of Object.keys(ev)) if (ev[f].every((l) => !l?.length)) delete ev[f];
+  markCam("fx_se");
+  commit(before);
+}
+function paintFxSe(left, laneW) {
+  const ev = camGet("fx_se", false);
+  if (!ev) return;
+  ctx.font = view.tool === "fxse" ? "bold 10px system-ui" : "9px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillStyle = "#ffe08a";
+  for (const [file, lanes] of Object.entries(ev))
+    (lanes ?? []).forEach((list, lane) => {
+      for (const e of list ?? []) {
+        const sy = pulseToY(Array.isArray(e) ? e[0] : e);
+        if (sy < -20 || sy > H + 20) continue;
+        ctx.fillText(file.replace(/\.[^.]+$/, ""), left + laneW * (lane * 2 + 1), sy - 4);
+      }
+    });
+}
 $("slamParam").onchange = () => draw();
 // 직각음 종류 지정: a slam at that height plays down / up / swing / mute or a file of the song.
 // 직각음 볼륨 변경: volume in % from that point (kson stores 0-1).
