@@ -1116,7 +1116,8 @@ function refreshKbar() {
     if (doc) requestAnimationFrame(resize);
   }
   if (!sel) selection = null;
-  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = !(selection && selection.b > selection.a);
+  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sUp").disabled = $("sDown").disabled =
+    !(selection && selection.b > selection.a);
   $("sPaste").disabled = !(selection && clipboard);
   const knob = knobSide() >= 0;
   if ($("kbar").classList.contains("hidden") === knob) {
@@ -1492,6 +1493,65 @@ $("sMirror").onclick = () => {
   active = null;
   commit(before);
 };
+// ↑/↓: move the selected range by one grid step (선택 노트를 이동); blocked if anything would collide
+function moveSel(dir) {
+  const step = (MEASURE / view.grid) * dir;
+  if (selection.a + step < 0) return;
+  const before = snapshot();
+  const keepClip = clipboard;
+  copySel();
+  const moved = clipboard;
+  deleteSel();
+  const notesFit = ["bt", "fx"].every((kind) =>
+    moved.notes[kind].every((lane, i) => lane.every((n) => canPlace(doc.notes[kind][i], selection.a + step + n.y, n.l))),
+  );
+  const lasersFit = moved.lasers.every((side, k) =>
+    side.every((c) => {
+      const y = selection.a + step + c.y;
+      const end = y + (c.pts.at(-1)?.ry ?? 0);
+      return !doc.lasers[k].some((o) => o.y <= end && sectionEnd(o) >= y);
+    }),
+  );
+  // the moved range must not swallow notes that were not selected (the range is the selection)
+  const a2 = selection.a + step;
+  const b2 = selection.b + step;
+  const inNew = (y) => y >= a2 && y < b2;
+  const pure =
+    ["bt", "fx"].every((kind) => doc.notes[kind].every((lane) => !lane.some((n) => inNew(n.y)))) &&
+    doc.lasers.every((side) => !side.some((sec) => inNew(sec.y)));
+  if (!notesFit || !lasersFit || !pure) {
+    restore(before);
+    clipboard = keepClip;
+    return toast("겹칩니다");
+  }
+  pasteAt(selection.a + step);
+  selection = { a: selection.a + step, b: selection.b + step };
+  clipboard = keepClip;
+  commit(before);
+  refreshKbar();
+}
+// 선택 노트 랜덤 배치: shuffle the 4 BT lanes (and the 2 FX lanes) inside the range
+$("sRandom").onclick = () => {
+  const before = snapshot();
+  const shuffle = (n) => {
+    const a = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  for (const [kind, n] of [["bt", 4], ["fx", 2]]) {
+    const perm = shuffle(n);
+    const taken = doc.notes[kind].map((lane) => lane.filter((x) => inSel(x.y)));
+    doc.notes[kind] = doc.notes[kind].map((lane, i) =>
+      [...lane.filter((x) => !inSel(x.y)), ...taken[perm[i]]].sort((a, b) => a.y - b.y),
+    );
+  }
+  commit(before);
+};
+$("sUp").onclick = () => moveSel(1);
+$("sDown").onclick = () => moveSel(-1);
 function paintSelection(left, right) {
   if (!selection) return;
   const y0 = pulseToY(selection.a);

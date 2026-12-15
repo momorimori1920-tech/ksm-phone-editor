@@ -1,5 +1,5 @@
 // Offline: cache the app shell; update in the background when online.
-const CACHE = "kedit-v13";
+const CACHE = "kedit-v14";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "src/style.css", "src/app.js", "src/kson.js", "src/timing.js", "src/store.js", "src/zip.js",
   "skin/note.gif", "skin/note2.gif", "skin/lnote.gif", "skin/lnote2.gif", "skin/laser.gif", "skin/targets.gif", "skin/tools.gif", "skin/toolbar.gif", "skin/se/chokkaku.wav"];
