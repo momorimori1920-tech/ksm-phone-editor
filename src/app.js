@@ -598,6 +598,7 @@ function paint() {
   paintStopsAndSpeed(left, right);
   paintCamera(left, right);
   paintComments(left);
+  paintSlamMarks(left, right);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -860,6 +861,7 @@ function tap(x, y) {
   if (view.tool === "speed") return tapSpeed(y);
   if (view.tool === "camera") return tapCamera(y);
   if (view.tool === "comment") return tapComment(y);
+  if (view.tool === "slam") return tapSlam(y);
   if (view.tool === "erase") {
     const lh = laserAt(x, y);
     if (lh) return eraseLaserPoint(lh);
@@ -1189,8 +1191,9 @@ function knobDrawEnd() {
 }
 
 function refreshKbar() {
-  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석" }[view.tool];
+  const menuTool = { stop: "화면 정지", speed: "채보 속도", camera: "카메라", comment: "주석", slam: "직각음" }[view.tool];
   $("camParam").classList.toggle("hidden", view.tool !== "camera");
+  $("slamParam").classList.toggle("hidden", view.tool !== "slam");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
     $("tbar").classList.toggle("hidden", !menuTool);
     if (doc) requestAnimationFrame(resize);
@@ -1345,7 +1348,9 @@ function soundEvents() {
         if (!q || q.ry !== p.ry || q.v === p.v) return;
         const y = sec.y + p.ry;
         const file = slamFile.get(y);
-        ev.push({ y, url: (file && doc.songFiles?.[file]) || "skin/se/chokkaku.wav", vol: volAt(ks.laser?.vol, y, 0.5) });
+        const builtIn = { down: "chokkaku_down", up: "chokkaku_up", swing: "chokkaku_swing", mute: "chokkaku_mute" }[file];
+        const url = builtIn ? `skin/se/${builtIn}.wav` : (file && doc.songFiles?.[file]) || "skin/se/chokkaku.wav";
+        ev.push({ y, url, vol: volAt(ks.laser?.vol, y, 0.5) });
       });
   for (const [file, lanes] of Object.entries(ks.fx?.chip_event ?? {})) {
     const url = doc.songFiles?.[file];
@@ -1787,6 +1792,8 @@ function camSnap() {
 }
 const CAM_PATH = {
   comment: ["editor", "comment"],
+  slam_type: ["audio", "key_sound", "laser", "slam_event"],
+  slam_vol: ["audio", "key_sound", "laser", "vol"],
   rotation_deg: ["camera", "cam", "body", "rotation_deg"],
   zoom_top: ["camera", "cam", "body", "zoom_top"],
   zoom_bottom: ["camera", "cam", "body", "zoom_bottom"],
@@ -1802,7 +1809,7 @@ function camGet(key, create) {
     const last = i === path.length - 1;
     if (o[path[i]] === undefined) {
       if (!create) return null;
-      o[path[i]] = last ? (key === "spin" ? {} : []) : {};
+      o[path[i]] = last ? (key === "spin" || key === "slam_type" ? {} : []) : {};
     }
     o = o[path[i]];
   }
@@ -1810,7 +1817,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin" || key === "comment") return JSON.stringify(v);
+  if (key === "spin" || key === "comment" || key === "slam_type") return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -1824,6 +1831,50 @@ function camValue(item, key) {
 }
 $("camTool").onclick = () => selectMenuTool("camera");
 $("commentTool").onclick = () => selectMenuTool("comment");
+$("slamTool").onclick = () => selectMenuTool("slam");
+$("slamParam").onchange = () => draw();
+// 직각음 종류 지정: a slam at that height plays down / up / swing / mute or a file of the song.
+// 직각음 볼륨 변경: volume in % from that point (kson stores 0-1).
+function tapSlam(y) {
+  const key = $("slamParam").value;
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+  const near = (sy) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom;
+  if (key === "slam_vol") {
+    const list = camGet("slam_vol", false) ?? [];
+    const hit = list.findIndex(([sy]) => near(sy));
+    const answer = prompt("직각음 볼륨 (%)", hit >= 0 ? String(Math.round(list[hit][1] * 100)) : "50");
+    if (answer === null) return;
+    const before = snapshot();
+    const arr = camGet("slam_vol", true);
+    const v = Number(answer.replace(",", "."));
+    if (answer.trim() === "") {
+      if (hit < 0) return;
+      arr.splice(hit, 1);
+    } else if (!(v >= 0 && v <= 100)) return toast("직각음 볼륨");
+    else if (hit >= 0) arr[hit][1] = v / 100;
+    else arr.push([py, v / 100]);
+    arr.sort((a, b) => a[0] - b[0]);
+    markCam("slam_vol");
+    commit(before);
+    return;
+  }
+  const ev = camGet("slam_type", false) ?? {};
+  let hitName = null;
+  let hitY = py;
+  for (const [name, ys] of Object.entries(ev)) {
+    const yy = ys.find((sy) => near(sy));
+    if (yy !== undefined) [hitName, hitY] = [name, yy];
+  }
+  const answer = prompt("직각음 종류 (down / up / swing / mute / 파일명)", hitName ?? "down");
+  if (answer === null) return;
+  const before = snapshot();
+  const evs = camGet("slam_type", true);
+  if (hitName) evs[hitName] = evs[hitName].filter((sy) => sy !== hitY);
+  if (answer.trim()) (evs[answer.trim()] ??= []).push(hitY), evs[answer.trim()].sort((a, b) => a - b);
+  for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
+  markCam("slam_type");
+  commit(before);
+}
 // 주석: tap = insert / edit (editor.comment), empty answer deletes. Shown in every tool.
 function tapComment(y) {
   const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
@@ -1841,6 +1892,21 @@ function tapComment(y) {
   arr.sort((a, b) => a[0] - b[0]);
   markCam("comment");
   commit(before);
+}
+function paintSlamMarks(left, right) {
+  if (view.tool !== "slam") return;
+  ctx.font = "bold 10px system-ui";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffb347";
+  const mark = (y, label) => {
+    const sy = pulseToY(y);
+    if (sy < -20 || sy > H + 20) return;
+    ctx.fillRect(left, Math.round(sy), right - left, 1);
+    ctx.fillText(label, right - 2, sy + 1);
+  };
+  if ($("slamParam").value === "slam_vol") for (const [y, v] of camGet("slam_vol", false) ?? []) mark(y, `${Math.round(v * 100)}%`);
+  else for (const [name, ys] of Object.entries(camGet("slam_type", false) ?? {})) for (const y of ys) mark(y, name);
 }
 function paintComments(left) {
   ctx.font = "11px system-ui";
