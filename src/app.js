@@ -1541,6 +1541,13 @@ function openMeta() {
   $("mOffset").value = bgm.offset ?? 0;
   $("mPrevStart").value = bgm.preview?.offset ?? 0;
   $("mPrevLen").value = bgm.preview?.duration ?? 15000;
+  $("mTitleT").value = m.title_translit ?? "";
+  $("mArtistT").value = m.artist_translit ?? "";
+  $("mIcon").value = m.icon_filename ?? "";
+  $("mInfo").value = m.information ?? "";
+  $("mStdBpm").value = m.std_bpm ?? 0;
+  $("mTotal").value = o.gauge?.total ?? 0;
+  $("mPeak").value = o.audio?.audio_effect?.laser?.peaking_filter_delay ?? 40;
   show("meta");
 }
 $("metaBtn").onclick = openMeta;
@@ -1554,7 +1561,9 @@ $("metaOk").onclick = () => {
   const int = (id) => Math.round(Number($(id).value.replace(",", ".")));
   const level = int("mLevel");
   if (!(level >= 1 && level <= 20)) return toast("레벨 (1-20)");
-  for (const id of ["mVol", "mOffset", "mPrevStart", "mPrevLen"]) if (!Number.isFinite(int(id))) return toast("확인");
+  for (const id of ["mVol", "mOffset", "mPrevStart", "mPrevLen", "mTotal", "mPeak"]) if (!Number.isFinite(int(id))) return toast("확인");
+  const stdBpm = Number($("mStdBpm").value.replace(",", "."));
+  if (!(stdBpm >= 0)) return toast("하이스피드 기준 BPM");
   const str = (id) => JSON.stringify($(id).value.trim());
   // only fields that changed are written, so an untouched chart keeps every byte
   const o = doc.obj;
@@ -1574,6 +1583,13 @@ $("metaOk").onclick = () => {
     [["audio", "bgm", "offset"], String(int("mOffset")), bgm.offset ?? 0, int("mOffset")],
     [["audio", "bgm", "preview", "offset"], String(int("mPrevStart")), bgm.preview?.offset ?? 0, int("mPrevStart")],
     [["audio", "bgm", "preview", "duration"], String(int("mPrevLen")), bgm.preview?.duration ?? 15000, int("mPrevLen")],
+    [["meta", "title_translit"], str("mTitleT"), m.title_translit ?? "", $("mTitleT").value.trim()],
+    [["meta", "artist_translit"], str("mArtistT"), m.artist_translit ?? "", $("mArtistT").value.trim()],
+    [["meta", "icon_filename"], str("mIcon"), m.icon_filename ?? "", $("mIcon").value.trim()],
+    [["meta", "information"], str("mInfo"), m.information ?? "", $("mInfo").value.trim()],
+    [["meta", "std_bpm"], floatText(stdBpm), m.std_bpm ?? 0, stdBpm],
+    [["gauge", "total"], String(int("mTotal")), o.gauge?.total ?? 0, int("mTotal")],
+    [["audio", "audio_effect", "laser", "peaking_filter_delay"], String(int("mPeak")), o.audio?.audio_effect?.laser?.peaking_filter_delay ?? 40, int("mPeak")],
   ].filter(([, , before, after]) => before !== after);
   if (want.length) {
     doc.text = writePaths(doc.text, want.map(([path, text]) => [path, text]));
