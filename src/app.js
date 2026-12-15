@@ -371,8 +371,10 @@ let dpr = 1;
 const GUTTER = 34;
 const JUDGE_FROM_BOTTOM = 56; // px between canvas bottom and the line where `scroll` sits
 
+// A chart with wide (레인 이탈) LASERs gets narrower lanes so the 2x range fits on screen.
+const hasWide = () => doc?.lasers?.some((side) => side.some((s) => s.w === 2));
 function lanesBox() {
-  const laneW = Math.min(84, (W - GUTTER - 20) / 4);
+  const laneW = Math.min(84, (W - GUTTER - 20) / (hasWide() ? 8 : 4));
   const left = GUTTER + (W - GUTTER - laneW * 4) / 2;
   return { left, laneW, right: left + laneW * 4 };
 }
@@ -409,6 +411,55 @@ function draw() {
     pending = false;
     paint();
   });
+}
+
+// ---------------------------------------------------------------- editor skin
+// Pixel sprites from K-Shoot MANIA's imgs/editor, drawn as 9-slices (1px borders kept 3px thick).
+const SKIN_IMG = {};
+for (const name of ["note", "lnote2", "laser"]) {
+  const img = new Image();
+  img.onload = () => draw();
+  img.src = `skin/${name}.gif`;
+  SKIN_IMG[name] = img;
+}
+const SKIN = {
+  btChip: ["note", 0, 0, 9, 3],
+  fxChip: ["note", 0, 3, 9, 3],
+  fxLong: ["lnote2", 0, 0, 19, 5],
+  laserStart: [
+    ["laser", 0, 0, 9, 6],
+    ["laser", 9, 0, 9, 6],
+  ],
+  laserEnd: [
+    ["laser", 0, 12, 9, 6],
+    ["laser", 9, 12, 9, 6],
+  ],
+};
+const B = 3; // css px per sprite pixel at the borders
+function sprite([name, sx, sy, sw, sh], dx, dy, dw, dh) {
+  const img = SKIN_IMG[name];
+  if (!img?.complete || !img.naturalWidth) return;
+  ctx.imageSmoothingEnabled = false;
+  const b = Math.min(B, dw / 3, dh / 3);
+  const cols = [
+    [sx, 1, dx, b],
+    [sx + 1, sw - 2, dx + b, dw - 2 * b],
+    [sx + sw - 1, 1, dx + dw - b, b],
+  ];
+  const rows = [
+    [sy, 1, dy, b],
+    [sy + 1, sh - 2, dy + b, dh - 2 * b],
+    [sy + sh - 1, 1, dy + dh - b, b],
+  ];
+  for (const [cx, cw, ox, ow] of cols)
+    for (const [ry, rh, oy, oh] of rows) if (ow > 0 && oh > 0) ctx.drawImage(img, cx, ry, cw, rh, ox, oy, ow, oh);
+}
+/** A whole sprite scaled by an integer factor, centred on (cx, cy). */
+function stamp([name, sx, sy, sw, sh], cx, cy, k = 3) {
+  const img = SKIN_IMG[name];
+  if (!img?.complete || !img.naturalWidth) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, sx, sy, sw, sh, Math.round(cx - (sw * k) / 2), Math.round(cy - (sh * k) / 2), sw * k, sh * k);
 }
 
 function paint() {
@@ -468,38 +519,28 @@ function paint() {
 
   paintLasers();
 
-  // FX under BT
+  // notes with the editor's own sprites (imgs/editor in the KSM folder)
   const CHIP = 9;
   doc.notes.fx.forEach((lane, i) => {
-    const x = left + i * laneW * 2 + 2;
-    const w = laneW * 2 - 4;
+    const x = left + i * laneW * 2 + 1;
+    const w = laneW * 2 - 2;
     for (const n of lane) {
       const y0 = pulseToY(n.y);
       const y1 = pulseToY(n.y + n.l);
       if (y0 < -20 || y1 > H + 20) continue;
-      if (n.l > 0) {
-        ctx.fillStyle = "rgba(255,154,60,0.55)";
-        ctx.fillRect(x + 4, y1, w - 8, y0 - y1);
-      } else {
-        ctx.fillStyle = "#ff9a3c";
-        ctx.fillRect(x, y0 - CHIP / 2, w, CHIP);
-      }
+      if (n.l > 0) sprite(SKIN.fxLong, x, y1, w, y0 - y1);
+      else sprite(SKIN.fxChip, x, y0 - CHIP / 2, w, CHIP);
     }
   });
   doc.notes.bt.forEach((lane, i) => {
-    const x = left + i * laneW + 3;
-    const w = laneW - 6;
+    const x = left + i * laneW + 2;
+    const w = laneW - 4;
     for (const n of lane) {
       const y0 = pulseToY(n.y);
       const y1 = pulseToY(n.y + n.l);
       if (y0 < -20 || y1 > H + 20) continue;
-      if (n.l > 0) {
-        ctx.fillStyle = "rgba(235,240,250,0.8)";
-        ctx.fillRect(x + 3, y1, w - 6, y0 - y1);
-      } else {
-        ctx.fillStyle = "#f4f7fc";
-        ctx.fillRect(x, y0 - CHIP / 2, w, CHIP);
-      }
+      if (n.l > 0) sprite(SKIN.btChip, x + 3, y1, w - 6, y0 - y1);
+      else sprite(SKIN.btChip, x, y0 - CHIP / 2, w, CHIP);
     }
   });
 
@@ -716,23 +757,25 @@ function tap(x, y) {
 // ---------------------------------------------------------------- knobs (LASER)
 // As in K-Shoot Editor: tap = point, two points at the same height = 직각 LASER,
 // press-and-drag = draw a LASER, drag a point = move it.
-const KNOB_COLOR = ["#3fb7ff", "#ff4fa3"];
+const KNOB_COLOR = ["#4aafa1", "#d655af"]; // imgs/editor/laser.gif
 const knobSide = () => (view.tool === "knobL" ? 0 : view.tool === "knobR" ? 1 : -1);
 
-// Wide (레인 이탈) sections are shown on the same scale as normal ones, marked "×2":
-// at true scale half of their range would be off a phone screen and could not be tapped.
-function knobGeom() {
+// Wide (레인 이탈) sections span twice the lanes, centred, as in the game.
+function knobGeom(w) {
   const { left, laneW } = lanesBox();
-  return { x0: left, width: laneW * 4 };
+  return w === 2 ? { x0: left - laneW * 2, width: laneW * 8 } : { x0: left, width: laneW * 4 };
 }
-const kx = (v) => knobGeom().x0 + v * knobGeom().width;
-function vAt(x) {
-  const g = knobGeom();
+const kx = (v, w) => {
+  const g = knobGeom(w);
+  return g.x0 + v * g.width;
+};
+function vAt(x, w) {
+  const g = knobGeom(w);
   const n = view.kgrid - 1;
   const v = Math.min(1, Math.max(0, (x - g.x0) / g.width));
   return Math.round(v * n) / n;
 }
-const absPts = (sec) => sec.pts.map((p) => ({ y: sec.y + p.ry, v: p.v, curve: p.curve }));
+const absPts = (sec) => sec.pts.map((p) => ({ y: sec.y + p.ry, v: p.v, w: sec.w, curve: p.curve }));
 function setAbs(sec, pts) {
   sec.y = pts[0].y;
   sec.pts = pts.map((p) => {
@@ -750,7 +793,7 @@ function strokeKnob(k, pts, alpha) {
   ctx.lineWidth = Math.max(6, laneW * 0.32);
   ctx.lineJoin = "miter";
   ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, kx(p.v), pulseToY(p.y)));
+  pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, kx(p.v, p.w), pulseToY(p.y)));
   ctx.stroke();
   ctx.globalAlpha = 1;
 }
@@ -764,19 +807,13 @@ function paintLasers() {
       if (sec.y > top || sectionEnd(sec) < bottom) continue;
       const pts = absPts(sec);
       strokeKnob(k, pts, side >= 0 && side !== k ? 0.25 : 0.55);
-      if (sec.w === 2) {
-        ctx.fillStyle = KNOB_COLOR[k];
-        ctx.font = "bold 11px system-ui";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.fillText("×2", kx(pts[0].v), pulseToY(pts[0].y) + 8);
-      }
+      stamp(SKIN.laserStart[k], kx(pts[0].v, sec.w), pulseToY(pts[0].y) + 9);
       if (side === k) {
         const on = active?.sec === sec;
         ctx.fillStyle = on ? "#ffffff" : KNOB_COLOR[k];
         for (const p of pts) {
           ctx.beginPath();
-          ctx.arc(kx(p.v), pulseToY(p.y), on ? 6 : 5, 0, Math.PI * 2);
+          ctx.arc(kx(p.v, sec.w), pulseToY(p.y), on ? 6 : 5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -795,7 +832,7 @@ function laserAt(x, y, only) {
     if (only !== undefined && k !== only) return;
     for (const sec of arr) {
       absPts(sec).forEach((p, idx) => {
-        const d = Math.hypot(kx(p.v) - x, pulseToY(p.y) - y);
+        const d = Math.hypot(kx(p.v, sec.w) - x, pulseToY(p.y) - y);
         if (d < 22 && (!best || d < best.d)) best = { d, side: k, sec, idx };
       });
     }
@@ -834,11 +871,12 @@ const sectionAt = (side, py, except) =>
 function tapKnob(side, x, y) {
   const measures = measureStarts(doc.obj, chartEnd());
   const py = snap(measures, yToPulse(y), view.grid);
-  const v = vAt(x);
+  let v = vAt(x, 1);
   const before = snapshot();
   if (active && active.side !== side) finishActive();
   if (active) {
     const sec = active.sec;
+    v = vAt(x, sec.w);
     const pts = absPts(sec);
     const endY = pts.at(-1).y;
     if (py < endY) return;
@@ -860,8 +898,9 @@ function tapKnob(side, x, y) {
     const pts = absPts(sec);
     const i = pts.findIndex((p) => p.y === py);
     if (i < 0) continue;
-    if (pts.filter((p) => p.y === py).length >= 2 || pts[i].v === v) break;
-    pts.splice(i + 1, 0, { y: py, v });
+    const vs = vAt(x, sec.w);
+    if (pts.filter((p) => p.y === py).length >= 2 || pts[i].v === vs) break;
+    pts.splice(i + 1, 0, { y: py, v: vs });
     setAbs(sec, pts);
     active = { side, sec };
     refreshKbar();
@@ -896,7 +935,7 @@ function knobMove(e, rect) {
   const prevEnd = others.filter((o) => o.y < g.sec.y).reduce((m, o) => Math.max(m, sectionEnd(o)), -Infinity);
   const nextStart = others.filter((o) => o.y > g.sec.y).reduce((m, o) => Math.min(m, o.y), Infinity);
   py = Math.min(hi, nextStart - 1, Math.max(lo, prevEnd + 1, 0, py));
-  pts[g.idx] = { ...pts[g.idx], y: py, v: vAt(e.clientX - rect.left) };
+  pts[g.idx] = { ...pts[g.idx], y: py, v: vAt(e.clientX - rect.left, g.sec.w) };
   setAbs(g.sec, pts);
   draw();
 }
@@ -909,7 +948,7 @@ function startKnobDraw(x, y) {
   const py = snap(measures, yToPulse(y), view.grid);
   if (sectionAt(side, py)) return toast("겹칩니다");
   finishActive();
-  gesture = { ...gesture, mode: "kdraw", kd: { k: side, start: { y: py, v: vAt(x) }, end: null }, before: snapshot() };
+  gesture = { ...gesture, mode: "kdraw", kd: { k: side, start: { y: py, v: vAt(x, 1), w: 1 }, end: null }, before: snapshot() };
   navigator.vibrate?.(15);
   draw();
 }
@@ -918,7 +957,7 @@ function knobDrawMove(e, rect) {
   const measures = measureStarts(doc.obj, chartEnd());
   const py = Math.max(kd.start.y, snap(measures, yToPulse(e.clientY - rect.top), view.grid));
   const next = doc.lasers[kd.k].filter((o) => o.y > kd.start.y).reduce((m, o) => Math.min(m, o.y), Infinity);
-  kd.end = { y: Math.min(py, next - 1), v: vAt(e.clientX - rect.left) };
+  kd.end = { y: Math.min(py, next - 1), v: vAt(e.clientX - rect.left, 1), w: 1 };
   if (e.clientY - rect.top < 60) view.scroll += 8 / view.zoom;
   draw();
 }
@@ -958,6 +997,7 @@ $("kWide").onclick = () => {
   active.sec.dirty = true;
   commit(before);
   refreshKbar();
+  resize(); // lane width depends on whether the chart has wide LASERs
 };
 $("kGrid").onclick = () => {
   view.kgrid = KGRIDS[(KGRIDS.indexOf(view.kgrid) + 1) % KGRIDS.length];

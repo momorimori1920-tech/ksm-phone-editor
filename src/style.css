@@ -247,3 +247,25 @@ button,
 .kbar button:disabled {
   opacity: 0.4;
 }
+
+/* editor skin icons (imgs/editor: targets.gif, tools.gif, toolbar.gif; 16px cells drawn 2x) */
+.ico {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.ico.t1, .ico.t3, .ico.t5, .ico.t6 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
+.ico.t1 { background-position: -32px 0; }
+.ico.t3 { background-position: -96px 0; }
+.ico.t5 { background-position: -160px 0; }
+.ico.t6 { background-position: -192px 0; }
+.ico.e2 { background-image: url(../skin/tools.gif); background-size: 96px 32px; background-position: -64px 0; }
+.ico.w0 { background-image: url(../skin/toolbar.gif); background-size: 224px 32px; background-position: 0 0; }
+.tool.on, .tool.kl.on, .tool.kr.on, .tool[data-tool="fx"].on {
+  background: #3a4252;
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
