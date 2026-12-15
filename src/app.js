@@ -336,13 +336,7 @@ $("gridBtn").onclick = () => {
   draw();
 };
 $("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
-$("tempoBtn").onclick = () => {
-  view.tool = "tempo";
-  finishActive();
-  for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.remove("on");
-  $("menu").classList.add("hidden");
-  draw();
-};
+
 $("menuClose").onclick = () => $("menu").classList.add("hidden");
 $("homeBtn").onclick = () => {
   stopPlay();
@@ -845,6 +839,22 @@ function strokeKnob(k, pts, alpha) {
     if (a.y === b.y) {
       // 직각: a horizontal bar
       ctx.rect(Math.min(xa, xb) - hw, ya - hw, Math.abs(xb - xa) + hw * 2, hw * 2);
+    } else if (a.curve && !(a.curve[0] === a.curve[1])) {
+      // kson curve: quadratic Bezier, control point at (a, b) of the segment's time and value span
+      const [ca, cb] = a.curve;
+      const cy = ya + (yb - ya) * ca;
+      const cx = xa + (xb - xa) * cb;
+      const n = 20;
+      const pts2 = [];
+      for (let j = 0; j <= n; j++) {
+        const t = j / n;
+        const u = 1 - t;
+        pts2.push([u * u * xa + 2 * u * t * cx + t * t * xb, u * u * ya + 2 * u * t * cy + t * t * yb]);
+      }
+      ctx.moveTo(pts2[0][0] - hw, pts2[0][1]);
+      for (const [px, py] of pts2) ctx.lineTo(px - hw, py);
+      for (const [px, py] of pts2.reverse()) ctx.lineTo(px + hw, py);
+      ctx.closePath();
     } else {
       ctx.moveTo(xa - hw, ya);
       ctx.lineTo(xa + hw, ya);
