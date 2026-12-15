@@ -283,3 +283,28 @@ export function writeBeat(text, beat) {
   s = setMember(s, members(s, root).list.find((m) => m.key === "beat").valueStart, "time_sig", sig);
   return bom + s;
 }
+
+// ---- 채보 설정 ---------------------------------------------------------------------------------
+/** Set values at JSON paths (e.g. [["meta","title"], "\"x\""]) creating objects as needed; the rest stays as is. */
+export function writePaths(text, entries) {
+  const bom = text.startsWith("﻿") ? "﻿" : "";
+  let s = bom ? text.slice(1) : text;
+  for (const [path, valueText] of entries) {
+    let obj = skipWs(s, 0);
+    for (let i = 0; i < path.length; i++) {
+      const last = i === path.length - 1;
+      let m = members(s, obj).list.find((x) => x.key === path[i]);
+      if (last) {
+        s = setMember(s, obj, path[i], valueText);
+        break;
+      }
+      if (!m || s[m.valueStart] !== "{") {
+        s = setMember(s, obj, path[i], "{}");
+        m = members(s, obj).list.find((x) => x.key === path[i]);
+      }
+      obj = m.valueStart;
+    }
+  }
+  return bom + s;
+}
+export const floatText = f1;

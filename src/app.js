@@ -1,4 +1,4 @@
-import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes } from "./kson.js";
+import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes, writePaths, floatText } from "./kson.js";
 import { measureStarts, pulseToSeconds, secondsToPulse, snap } from "./timing.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
@@ -18,7 +18,7 @@ let redo = [];
 
 // ---------------------------------------------------------------- screens
 function show(id) {
-  for (const s of ["home", "form", "editor", "store"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["home", "form", "editor", "store", "meta"]) $(s).classList.toggle("hidden", s !== id);
   if (id === "editor") requestAnimationFrame(resize);
   if (id === "home") refreshResume();
   if (id === "store") refreshStore();
@@ -1182,6 +1182,70 @@ $("playBtn").onclick = () => {
   $("menu").classList.add("hidden");
   if (player) stopPlay();
   else startPlay();
+};
+
+// ---------------------------------------------------------------- 채보 설정 (opened chart)
+function openMeta() {
+  stopPlay();
+  $("menu").classList.add("hidden");
+  const o = doc.obj;
+  const m = o.meta ?? {};
+  const bgm = o.audio?.bgm ?? {};
+  $("mTitle").value = m.title ?? "";
+  $("mArtist").value = m.artist ?? "";
+  $("mAuthor").value = m.chart_author ?? "";
+  $("mLevel").value = m.level ?? 1;
+  for (const b of $("mDiff").querySelectorAll("button")) b.classList.toggle("on", Number(b.dataset.v) === (m.difficulty ?? 3));
+  $("mDispBpm").value = m.disp_bpm ?? "";
+  $("mJacket").value = m.jacket_filename ?? "";
+  $("mJacketAuthor").value = m.jacket_author ?? "";
+  $("mBgm").value = bgm.filename ?? "";
+  $("mVol").value = Math.round((bgm.vol ?? 1) * 100);
+  $("mOffset").value = bgm.offset ?? 0;
+  $("mPrevStart").value = bgm.preview?.offset ?? 0;
+  $("mPrevLen").value = bgm.preview?.duration ?? 15000;
+  show("meta");
+}
+$("metaBtn").onclick = openMeta;
+for (const b of $("mDiff").querySelectorAll("button")) {
+  b.onclick = () => {
+    for (const x of $("mDiff").querySelectorAll("button")) x.classList.toggle("on", x === b);
+  };
+}
+$("metaCancel").onclick = () => show("editor");
+$("metaOk").onclick = () => {
+  const int = (id) => Math.round(Number($(id).value.replace(",", ".")));
+  const level = int("mLevel");
+  if (!(level >= 1 && level <= 20)) return toast("레벨 (1-20)");
+  for (const id of ["mVol", "mOffset", "mPrevStart", "mPrevLen"]) if (!Number.isFinite(int(id))) return toast("확인");
+  const str = (id) => JSON.stringify($(id).value.trim());
+  // only fields that changed are written, so an untouched chart keeps every byte
+  const o = doc.obj;
+  const m = o.meta ?? {};
+  const bgm = o.audio?.bgm ?? {};
+  const want = [
+    [["meta", "title"], str("mTitle"), m.title ?? "", $("mTitle").value.trim()],
+    [["meta", "artist"], str("mArtist"), m.artist ?? "", $("mArtist").value.trim()],
+    [["meta", "chart_author"], str("mAuthor"), m.chart_author ?? "", $("mAuthor").value.trim()],
+    [["meta", "level"], String(level), m.level, level],
+    [["meta", "difficulty"], $("mDiff").querySelector(".on").dataset.v, m.difficulty, Number($("mDiff").querySelector(".on").dataset.v)],
+    [["meta", "disp_bpm"], str("mDispBpm"), m.disp_bpm ?? "", $("mDispBpm").value.trim()],
+    [["meta", "jacket_filename"], str("mJacket"), m.jacket_filename ?? "", $("mJacket").value.trim()],
+    [["meta", "jacket_author"], str("mJacketAuthor"), m.jacket_author ?? "", $("mJacketAuthor").value.trim()],
+    [["audio", "bgm", "filename"], str("mBgm"), bgm.filename ?? "", $("mBgm").value.trim()],
+    [["audio", "bgm", "vol"], floatText(int("mVol") / 100), Math.round((bgm.vol ?? 1) * 100), int("mVol")],
+    [["audio", "bgm", "offset"], String(int("mOffset")), bgm.offset ?? 0, int("mOffset")],
+    [["audio", "bgm", "preview", "offset"], String(int("mPrevStart")), bgm.preview?.offset ?? 0, int("mPrevStart")],
+    [["audio", "bgm", "preview", "duration"], String(int("mPrevLen")), bgm.preview?.duration ?? 15000, int("mPrevLen")],
+  ].filter(([, , before, after]) => before !== after);
+  if (want.length) {
+    doc.text = writePaths(doc.text, want.map(([path, text]) => [path, text]));
+    const beat = doc.obj.beat;
+    doc.obj = JSON.parse(doc.text.replace(/^\uFEFF/, ""));
+    if (doc.beatDirty) doc.obj.beat = beat;
+    persist();
+  }
+  show("editor");
 };
 
 // gentle momentum after a scroll swipe

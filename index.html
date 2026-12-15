@@ -61,6 +61,34 @@
       </div>
     </section>
 
+    <!-- 채보 설정 (K-Shoot Editor ChartMetaDataDialog) -->
+    <section id="meta" class="screen hidden">
+      <h2>채보 설정</h2>
+      <label class="field"><span>곡명:</span><input id="mTitle" /></label>
+      <label class="field"><span>아티스트:</span><input id="mArtist" /></label>
+      <label class="field"><span>이펙터:</span><input id="mAuthor" /></label>
+      <label class="field"><span>레벨 (1-20):</span><input id="mLevel" inputmode="numeric" /></label>
+      <div class="field">
+        <span>난이도:</span>
+        <div class="seg" id="mDiff">
+          <button data-v="0">LT</button><button data-v="1">CH</button><button data-v="2">EX</button
+          ><button data-v="3">IN</button>
+        </div>
+      </div>
+      <label class="field"><span>표시 BPM:</span><input id="mDispBpm" /></label>
+      <label class="field"><span>재킷 이미지 파일명:</span><input id="mJacket" /></label>
+      <label class="field"><span>재킷 일러스트레이터명:</span><input id="mJacketAuthor" /></label>
+      <label class="field"><span>악곡 파일명:</span><input id="mBgm" /></label>
+      <label class="field"><span>악곡 볼륨 (%):</span><input id="mVol" inputmode="numeric" /></label>
+      <label class="field"><span>악곡 재생 시작 타이밍 (ms):</span><input id="mOffset" inputmode="numeric" /></label>
+      <label class="field"><span>선곡 화면 미리듣기 시작 (ms):</span><input id="mPrevStart" inputmode="numeric" /></label>
+      <label class="field"><span>선곡 화면 미리듣기 길이 (ms):</span><input id="mPrevLen" inputmode="numeric" /></label>
+      <div class="row">
+        <button id="metaCancel" class="ghost">취소</button>
+        <button id="metaOk" class="primary">확인</button>
+      </div>
+    </section>
+
     <!-- editor -->
     <section id="editor" class="screen hidden">
       <canvas id="chart"></canvas>
@@ -82,6 +110,7 @@
       </nav>
       <div id="menu" class="sheet hidden">
         <button id="playBtn">재생</button>
+        <button id="metaBtn">채보 설정</button>
         <button id="saveBtn">저장</button>
         <button id="redoBtn">다시 실행</button>
         <button id="homeBtn">처음 화면</button>
