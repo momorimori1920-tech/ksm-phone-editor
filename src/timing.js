@@ -44,3 +44,17 @@ export function snap(measures, pulse, div) {
   const rel = Math.round((pulse - m.pulse) / step) * step;
   return Math.max(0, Math.round(m.pulse + Math.min(rel, m.len)));
 }
+
+/** Pulse → seconds of audio (inverse of secondsToPulse). */
+export function pulseToSeconds(obj, pulse) {
+  const bpms = (Array.isArray(obj?.beat?.bpm) ? obj.beat.bpm : [[0, obj?.beat?.bpm ?? 120]]).slice().sort((a, b) => a[0] - b[0]);
+  let t = 0;
+  for (let i = 0; i < bpms.length; i++) {
+    const [y, bpm] = bpms[i];
+    const nextY = i + 1 < bpms.length ? bpms[i + 1][0] : Infinity;
+    const secPerPulse = 60 / bpm / RESOLUTION;
+    if (pulse <= nextY) return t + (pulse - y) * secPerPulse;
+    t += (nextY - y) * secPerPulse;
+  }
+  return t;
+}

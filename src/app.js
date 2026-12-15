@@ -1,5 +1,5 @@
 import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes } from "./kson.js";
-import { measureStarts, secondsToPulse, snap } from "./timing.js";
+import { measureStarts, pulseToSeconds, secondsToPulse, snap } from "./timing.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +94,7 @@ function refreshResume() {
   $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
 }
 
-function openDoc({ id, text, notes, lasers, beat, name, audioName = "", durationPulses = 0, remote, keepView }) {
+function openDoc({ id, text, notes, lasers, beat, audioUrl = "", name, audioName = "", durationPulses = 0, remote, keepView }) {
   const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
   if (beat) obj.beat = beat;
   doc = {
@@ -108,7 +108,9 @@ function openDoc({ id, text, notes, lasers, beat, name, audioName = "", duration
     durationPulses,
     remote,
     beatDirty: Boolean(beat),
+    audioUrl,
   };
+  stopPlay();
   undo = [];
   redo = [];
   active = null;
@@ -213,6 +215,7 @@ async function openRemote(song, file) {
       audioName,
       durationPulses,
       remote: { sid: song.sid, name: file.name },
+      audioUrl: audio?.url || "",
     });
   } catch {
     toast("파일을 열지 못했습니다");
@@ -237,14 +240,13 @@ let pickedAudio = { name: "", seconds: 0 };
 $("audioFile").onchange = (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  pickedAudio = { name: file.name, seconds: 0 };
+  pickedAudio = { name: file.name, seconds: 0, url: URL.createObjectURL(file) };
   $("audioName").textContent = file.name;
   const a = new Audio();
   a.preload = "metadata";
   a.src = URL.createObjectURL(file);
   a.onloadedmetadata = () => {
     pickedAudio.seconds = Number.isFinite(a.duration) ? a.duration : 0;
-    URL.revokeObjectURL(a.src);
   };
   if (!$("fTitle").value) $("fTitle").value = file.name.replace(/\.[^.]+$/, "");
 };
@@ -275,6 +277,7 @@ $("formMake").onclick = () => {
     text,
     name: fileName,
     audioName: pickedAudio.name,
+    audioUrl: pickedAudio.url || "",
     durationPulses: pickedAudio.seconds ? secondsToPulse(obj, pickedAudio.seconds) : 0,
   });
 };
@@ -342,6 +345,7 @@ $("tempoBtn").onclick = () => {
 };
 $("menuClose").onclick = () => $("menu").classList.add("hidden");
 $("homeBtn").onclick = () => {
+  stopPlay();
   $("menu").classList.add("hidden");
   show("home");
 };
@@ -606,6 +610,8 @@ const pointers = new Map();
 let gesture = null; // { mode: 'pending'|'scroll'|'long'|'pinch', ... }
 
 canvas.addEventListener("pointerdown", (e) => {
+  const wasPlaying = Boolean(player);
+  stopPlay();
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   $("menu").classList.add("hidden");
@@ -642,6 +648,10 @@ canvas.addEventListener("pointerdown", (e) => {
       refreshKbar();
       draw();
     } else gesture.timer = setTimeout(() => startKnobDraw(x, y), LONG_PRESS_MS);
+  }
+  if (wasPlaying && gesture) {
+    clearTimeout(gesture.timer);
+    gesture.mode = "done"; // the tap only stops playback
   }
   velocity = 0;
 });
@@ -1104,6 +1114,41 @@ function paintBpm(left, right) {
     ctx.fillText(String(v), right + 3 > W - 30 ? left + 2 : right + 3, sy - 1);
   }
 }
+
+// ---------------------------------------------------------------- 재생 (preview from the current position)
+let player = null;
+function stopPlay() {
+  if (!player) return;
+  player.audio.pause();
+  cancelAnimationFrame(player.raf);
+  player = null;
+  $("playBtn").textContent = "재생";
+}
+function startPlay() {
+  // a resumed or file-opened chart has no audio on this device: server charts and new charts do
+  if (!doc.audioUrl) return toast("음원 없음");
+  const audio = new Audio(doc.audioUrl);
+  const offset = (doc.obj.audio?.bgm?.offset ?? 0) / 1000;
+  audio.currentTime = Math.max(0, pulseToSeconds(doc.obj, view.scroll) + offset);
+  player = { audio, raf: 0 };
+  $("playBtn").textContent = "정지";
+  const tick = () => {
+    if (!player) return;
+    view.scroll = Math.max(0, secondsToPulse(doc.obj, Math.max(0, audio.currentTime - offset)));
+    paint();
+    player.raf = requestAnimationFrame(tick);
+  };
+  audio.onended = stopPlay;
+  audio.play().then(tick, () => {
+    stopPlay();
+    toast("음원 없음");
+  });
+}
+$("playBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  if (player) stopPlay();
+  else startPlay();
+};
 
 // gentle momentum after a scroll swipe
 let velocity = 0;
