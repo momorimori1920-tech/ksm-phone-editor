@@ -1,0 +1,12 @@
+# 폰 채보 에디터
+
+안드로이드 크롬 홈 화면 앱(PWA)용 KSM 채보 에디터. 빌드 과정 없는 정적 파일이다.
+
+- `index.html`, `src/` : 앱 본체 (바닐라 JS 모듈)
+- `src/kson.js` : kson 읽기/쓰기. 저장 때 `note.bt`, `note.fx`만 바꿔 쓰고 나머지 글자는 그대로 둔다.
+- `src/timing.js` : 마디(박자 변경 반영), 시간→펄스, 격자 맞춤
+- `sw.js`, `manifest.webmanifest`, `icon-*.png` : 홈 화면 앱·오프라인
+- `test/roundtrip.mjs` : 실제 kson 파일로 왕복 시험 (`node test/roundtrip.mjs 파일들...`)
+- `docs/kse-korean-strings.json` : K-Shoot Editor v2.2.1 한국어 번역 문구 전체 (화면 문구는 여기를 따른다)
+
+로컬 확인: `python3 -m http.server 4400` 후 브라우저에서 http://localhost:4400

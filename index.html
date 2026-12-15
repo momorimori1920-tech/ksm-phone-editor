@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d12" />
+    <title>채보 에디터</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="src/style.css" />
+  </head>
+  <body>
+    <!-- start screen -->
+    <section id="home" class="screen">
+      <h1>채보 에디터</h1>
+      <div id="resumeBox" class="stack hidden"><h2>최근 파일</h2><div id="resume" class="stack"></div></div>
+      <button id="newChart" class="big">새로 만들기</button>
+      <label class="big file">
+        채보 열기
+        <input id="openKson" type="file" accept=".kson,application/json" />
+      </label>
+    </section>
+
+    <!-- new chart form -->
+    <section id="form" class="screen hidden">
+      <h2>채보 설정</h2>
+      <label class="field file-field">
+        <span>악곡 파일명</span>
+        <span id="audioName" class="value">(없음)</span>
+        <input id="audioFile" type="file" accept="audio/*,.ogg,.mp3,.wav" />
+      </label>
+      <label class="field"><span>곡명</span><input id="fTitle" /></label>
+      <label class="field"><span>아티스트</span><input id="fArtist" /></label>
+      <label class="field"><span>이펙터</span><input id="fAuthor" /></label>
+      <label class="field"><span>BPM</span><input id="fBpm" inputmode="decimal" value="120" /></label>
+      <label class="field"><span>레벨 (1-20)</span><input id="fLevel" inputmode="numeric" value="1" /></label>
+      <div class="field">
+        <span>난이도</span>
+        <div class="seg" id="fDiff">
+          <button data-v="0">LT</button><button data-v="1">CH</button><button data-v="2">EX</button
+          ><button data-v="3" class="on">IN</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="formCancel" class="ghost">취소</button>
+        <button id="formMake" class="primary">확인</button>
+      </div>
+    </section>
+
+    <!-- editor -->
+    <section id="editor" class="screen hidden">
+      <canvas id="chart"></canvas>
+      <nav class="toolbar">
+        <button data-tool="bt" class="tool on">BT</button>
+        <button data-tool="fx" class="tool">FX</button>
+        <button data-tool="erase" class="tool">지우개</button>
+        <button id="gridBtn" class="tool">1/16</button>
+        <button id="undoBtn" class="tool icon" aria-label="실행 취소">↶</button>
+        <button id="menuBtn" class="tool icon" aria-label="메뉴">≡</button>
+      </nav>
+      <div id="menu" class="sheet hidden">
+        <button id="saveBtn">저장</button>
+        <button id="redoBtn">다시 실행</button>
+        <button id="homeBtn">처음 화면</button>
+        <button id="menuClose" class="ghost">닫기</button>
+      </div>
+      <div id="toast" class="toast hidden"></div>
+    </section>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

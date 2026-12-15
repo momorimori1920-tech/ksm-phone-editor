@@ -1,0 +1,570 @@
+import { MEASURE, canPlace, newKson, readNotes, writeNotes } from "./kson.js";
+import { measureStarts, secondsToPulse, snap } from "./timing.js";
+
+const $ = (id) => document.getElementById(id);
+const STORE = "kedit.works";
+const GRIDS = [4, 8, 12, 16, 24, 32, 48, 64];
+const LONG_PRESS_MS = 350;
+const MOVE_PX = 10;
+
+// ---------------------------------------------------------------- state
+let doc = null; // { text, obj, notes, name, audioName, durationPulses }
+const view = { scroll: 0, zoom: 0.25, grid: 16, tool: "bt" }; // scroll: pulse at the judge line; zoom: px per pulse
+let undo = [];
+let redo = [];
+
+// ---------------------------------------------------------------- screens
+function show(id) {
+  for (const s of ["home", "form", "editor"]) $(s).classList.toggle("hidden", s !== id);
+  if (id === "editor") requestAnimationFrame(resize);
+  if (id === "home") refreshResume();
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add("hidden"), 1600);
+}
+
+// ---------------------------------------------------------------- persistence
+// Each work keeps its own slot, so opening another chart never wipes unsaved work.
+const MAX_WORKS = 8;
+let saveTimer = 0;
+function readWorks() {
+  try {
+    const list = JSON.parse(localStorage.getItem(STORE) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (!doc) return;
+    const entry = {
+      id: doc.id,
+      at: Date.now(),
+      text: doc.text,
+      notes: doc.notes,
+      name: doc.name,
+      audioName: doc.audioName,
+      durationPulses: doc.durationPulses,
+      view: { ...view },
+    };
+    const list = [entry, ...readWorks().filter((w) => w.id !== doc.id)].slice(0, MAX_WORKS);
+    try {
+      localStorage.setItem(STORE, JSON.stringify(list));
+    } catch {
+      toast("자동 저장하지 못했습니다");
+    }
+  }, 300);
+}
+
+function titleOf(work) {
+  try {
+    return JSON.parse(work.text.replace(/^\uFEFF/, "")).meta?.title || work.name;
+  } catch {
+    return work.name;
+  }
+}
+
+function refreshResume() {
+  const box = $("resume");
+  box.replaceChildren();
+  for (const work of readWorks()) {
+    const btn = document.createElement("button");
+    btn.className = "big";
+    btn.textContent = titleOf(work);
+    btn.onclick = () => {
+      if (work.view) Object.assign(view, work.view);
+      openDoc({ ...work, keepView: true });
+    };
+    box.append(btn);
+  }
+  $("resumeBox").classList.toggle("hidden", box.childElementCount === 0);
+}
+
+function openDoc({ id, text, notes, name, audioName = "", durationPulses = 0, keepView }) {
+  const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
+  doc = {
+    id: id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    text,
+    obj,
+    notes: notes ?? readNotes(obj),
+    name,
+    audioName,
+    durationPulses,
+  };
+  undo = [];
+  redo = [];
+  if (!keepView) view.scroll = 0;
+  show("editor");
+  persist();
+}
+
+// ---------------------------------------------------------------- home
+$("newChart").onclick = () => show("form");
+$("openKson").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  const text = await file.text();
+  try {
+    openDoc({ text, name: file.name });
+  } catch {
+    toast("파일을 열지 못했습니다");
+  }
+};
+
+// ---------------------------------------------------------------- new chart form
+let pickedAudio = { name: "", seconds: 0 };
+$("audioFile").onchange = (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  pickedAudio = { name: file.name, seconds: 0 };
+  $("audioName").textContent = file.name;
+  const a = new Audio();
+  a.preload = "metadata";
+  a.src = URL.createObjectURL(file);
+  a.onloadedmetadata = () => {
+    pickedAudio.seconds = Number.isFinite(a.duration) ? a.duration : 0;
+    URL.revokeObjectURL(a.src);
+  };
+  if (!$("fTitle").value) $("fTitle").value = file.name.replace(/\.[^.]+$/, "");
+};
+for (const b of $("fDiff").querySelectorAll("button")) {
+  b.onclick = () => {
+    for (const x of $("fDiff").querySelectorAll("button")) x.classList.toggle("on", x === b);
+  };
+}
+$("formCancel").onclick = () => show("home");
+$("formMake").onclick = () => {
+  const bpm = Number($("fBpm").value.replace(",", "."));
+  const level = Math.round(Number($("fLevel").value));
+  if (!(bpm > 0)) return toast("BPM을 확인해 주십시오");
+  if (!(level >= 1 && level <= 20)) return toast("레벨 (1-20)");
+  const difficulty = Number($("fDiff").querySelector(".on").dataset.v);
+  const text = newKson({
+    title: $("fTitle").value.trim(),
+    artist: $("fArtist").value.trim(),
+    chartAuthor: $("fAuthor").value.trim(),
+    level,
+    difficulty,
+    bpm,
+    bgm: pickedAudio.name,
+  });
+  const obj = JSON.parse(text);
+  const fileName = `${["lt", "ch", "ex", "in"][difficulty]}.kson`;
+  openDoc({
+    text,
+    name: fileName,
+    audioName: pickedAudio.name,
+    durationPulses: pickedAudio.seconds ? secondsToPulse(obj, pickedAudio.seconds) : 0,
+  });
+};
+
+// ---------------------------------------------------------------- editing
+function snapshot() {
+  return JSON.stringify(doc.notes);
+}
+function commit(before) {
+  undo.push(before);
+  if (undo.length > 200) undo.shift();
+  redo = [];
+  persist();
+  draw();
+}
+$("undoBtn").onclick = () => {
+  if (!undo.length) return;
+  redo.push(snapshot());
+  doc.notes = JSON.parse(undo.pop());
+  persist();
+  draw();
+};
+$("redoBtn").onclick = () => {
+  if (!redo.length) return;
+  undo.push(snapshot());
+  doc.notes = JSON.parse(redo.pop());
+  $("menu").classList.add("hidden");
+  persist();
+  draw();
+};
+
+for (const b of document.querySelectorAll(".tool[data-tool]")) {
+  b.onclick = () => {
+    view.tool = b.dataset.tool;
+    for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x === b);
+    persist();
+    draw();
+  };
+}
+$("gridBtn").onclick = () => {
+  view.grid = GRIDS[(GRIDS.indexOf(view.grid) + 1) % GRIDS.length];
+  $("gridBtn").textContent = `1/${view.grid}`;
+  persist();
+  draw();
+};
+$("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
+$("menuClose").onclick = () => $("menu").classList.add("hidden");
+$("homeBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  show("home");
+};
+$("saveBtn").onclick = () => {
+  doc.text = writeNotes(doc.text, doc.notes);
+  doc.obj = JSON.parse(doc.text.replace(/^﻿/, ""));
+  const blob = new Blob([doc.text], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = doc.name.endsWith(".kson") ? doc.name : `${doc.name}.kson`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $("menu").classList.add("hidden");
+  persist();
+  toast("저장했습니다");
+};
+
+// ---------------------------------------------------------------- geometry
+const canvas = $("chart");
+const ctx = canvas.getContext("2d");
+let W = 0;
+let H = 0;
+let dpr = 1;
+const GUTTER = 34;
+const JUDGE_FROM_BOTTOM = 56; // px between canvas bottom and the line where `scroll` sits
+
+function lanesBox() {
+  const laneW = Math.min(84, (W - GUTTER - 20) / 4);
+  const left = GUTTER + (W - GUTTER - laneW * 4) / 2;
+  return { left, laneW, right: left + laneW * 4 };
+}
+const pulseToY = (p) => H - JUDGE_FROM_BOTTOM - (p - view.scroll) * view.zoom;
+const yToPulse = (y) => view.scroll + (H - JUDGE_FROM_BOTTOM - y) / view.zoom;
+
+function chartEnd() {
+  let last = 0;
+  for (const lane of [...doc.notes.bt, ...doc.notes.fx]) for (const n of lane) last = Math.max(last, n.y + n.l);
+  return Math.max(last, doc.durationPulses || 0) + MEASURE * 8;
+}
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect();
+  W = r.width;
+  H = r.height;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  $("gridBtn").textContent = `1/${view.grid}`;
+  for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x.dataset.tool === view.tool);
+  draw();
+}
+window.addEventListener("resize", () => doc && !$("editor").classList.contains("hidden") && resize());
+
+// ---------------------------------------------------------------- drawing
+let pending = false;
+function draw() {
+  if (pending || !doc) return;
+  pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    paint();
+  });
+}
+
+function paint() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d12";
+  ctx.fillRect(0, 0, W, H);
+  const { left, laneW, right } = lanesBox();
+  const top = yToPulse(0);
+  const bottom = yToPulse(H);
+  const end = chartEnd();
+  const measures = measureStarts(doc.obj, end);
+
+  // lane background (FX tool shows the two FX halves)
+  ctx.fillStyle = "#11151d";
+  ctx.fillRect(left, 0, laneW * 4, H);
+  if (view.tool === "fx") {
+    ctx.fillStyle = "rgba(255,154,60,0.06)";
+    ctx.fillRect(left, 0, laneW * 2 - 1, H);
+    ctx.fillRect(left + laneW * 2 + 1, 0, laneW * 2 - 1, H);
+  }
+
+  // grid
+  const step = MEASURE / view.grid;
+  ctx.font = "11px system-ui";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (const m of measures) {
+    if (m.pulse > top + m.len) break;
+    if (m.pulse + m.len < bottom) continue;
+    for (let p = m.pulse; p < m.pulse + m.len - 0.5; p += step) {
+      const y = pulseToY(p);
+      if (y < -2 || y > H + 2) continue;
+      const beat = Math.abs((p - m.pulse) % (MEASURE / m.sig[1])) < 0.5;
+      ctx.fillStyle = p === m.pulse ? "#e8c547" : beat ? "#3a4252" : "#20262f";
+      ctx.fillRect(left, Math.round(y), laneW * 4, p === m.pulse ? 2 : 1);
+    }
+    const y = pulseToY(m.pulse);
+    if (y > -10 && y < H + 10) {
+      ctx.fillStyle = "#8a93a6";
+      ctx.fillText(String(m.idx + 1), GUTTER - 6, y);
+      const prev = measures[m.idx - 1];
+      if (m.idx === 0 || prev.sig[0] !== m.sig[0] || prev.sig[1] !== m.sig[1]) {
+        ctx.fillStyle = "#5c6577";
+        ctx.fillText(`${m.sig[0]}/${m.sig[1]}`, GUTTER - 6, y - 13);
+      }
+    }
+  }
+  // lane separators
+  ctx.fillStyle = "#2b3240";
+  for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, i === 2 ? 2 : 1, H);
+  // chart end
+  const yEnd = pulseToY(end);
+  if (yEnd > 0) {
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(left, 0, laneW * 4, yEnd);
+  }
+
+  // FX under BT
+  const CHIP = 9;
+  doc.notes.fx.forEach((lane, i) => {
+    const x = left + i * laneW * 2 + 2;
+    const w = laneW * 2 - 4;
+    for (const n of lane) {
+      const y0 = pulseToY(n.y);
+      const y1 = pulseToY(n.y + n.l);
+      if (y0 < -20 || y1 > H + 20) continue;
+      if (n.l > 0) {
+        ctx.fillStyle = "rgba(255,154,60,0.55)";
+        ctx.fillRect(x + 4, y1, w - 8, y0 - y1);
+      } else {
+        ctx.fillStyle = "#ff9a3c";
+        ctx.fillRect(x, y0 - CHIP / 2, w, CHIP);
+      }
+    }
+  });
+  doc.notes.bt.forEach((lane, i) => {
+    const x = left + i * laneW + 3;
+    const w = laneW - 6;
+    for (const n of lane) {
+      const y0 = pulseToY(n.y);
+      const y1 = pulseToY(n.y + n.l);
+      if (y0 < -20 || y1 > H + 20) continue;
+      if (n.l > 0) {
+        ctx.fillStyle = "rgba(235,240,250,0.8)";
+        ctx.fillRect(x + 3, y1, w - 6, y0 - y1);
+      } else {
+        ctx.fillStyle = "#f4f7fc";
+        ctx.fillRect(x, y0 - CHIP / 2, w, CHIP);
+      }
+    }
+  });
+
+  // drag preview of a long note
+  if (gesture?.mode === "long" && gesture.note) {
+    const { kind, lane, note } = gesture;
+    const x = kind === "bt" ? left + lane * laneW + 3 : left + lane * laneW * 2 + 2;
+    const w = kind === "bt" ? laneW - 6 : laneW * 2 - 4;
+    ctx.strokeStyle = kind === "bt" ? "#4fb3ff" : "#ffbd80";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, pulseToY(note.y + note.l), w, Math.max(CHIP, pulseToY(note.y) - pulseToY(note.y + note.l)));
+  }
+
+  // judge line at the bottom
+  ctx.fillStyle = "rgba(79,179,255,0.5)";
+  ctx.fillRect(left - 6, H - JUDGE_FROM_BOTTOM, right - left + 12, 2);
+}
+
+// ---------------------------------------------------------------- hit testing
+function laneAt(x) {
+  const { left, laneW } = lanesBox();
+  const i = Math.floor((x - left) / laneW);
+  if (i < 0 || i > 3) return null;
+  return view.tool === "fx" ? { kind: "fx", lane: i < 2 ? 0 : 1 } : { kind: "bt", lane: i };
+}
+
+/** Note under the finger: BT first, then FX (eraser hits either). */
+function noteAt(x, y) {
+  const { left, laneW } = lanesBox();
+  const i = Math.floor((x - left) / laneW);
+  if (i < 0 || i > 3) return null;
+  const p = yToPulse(y);
+  const tol = 14 / view.zoom;
+  const kinds = view.tool === "fx" ? ["fx"] : view.tool === "bt" ? ["bt"] : ["bt", "fx"];
+  for (const kind of kinds) {
+    const lane = kind === "bt" ? i : i < 2 ? 0 : 1;
+    const arr = doc.notes[kind][lane];
+    const hit = arr.findIndex((n) => p >= n.y - tol && p <= n.y + n.l + tol * (n.l ? 0.3 : 1));
+    if (hit >= 0) return { kind, lane, index: hit };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- touch
+const pointers = new Map();
+let gesture = null; // { mode: 'pending'|'scroll'|'long'|'pinch', ... }
+
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  $("menu").classList.add("hidden");
+  const rect = canvas.getBoundingClientRect();
+  if (pointers.size === 2) {
+    clearTimeout(gesture?.timer);
+    const [a, b] = [...pointers.values()];
+    gesture = {
+      mode: "pinch",
+      dist: Math.abs(a.y - b.y) || 1,
+      zoom: view.zoom,
+      anchor: yToPulse((a.y + b.y) / 2 - rect.top),
+    };
+    return;
+  }
+  if (pointers.size > 2) return;
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  gesture = { mode: "pending", x0: e.clientX, y0: e.clientY, x, y, scroll0: view.scroll, t0: performance.now() };
+  if (view.tool !== "erase") {
+    gesture.timer = setTimeout(() => startLong(x, y), LONG_PRESS_MS);
+  }
+  velocity = 0;
+});
+
+function startLong(x, y) {
+  if (!gesture || gesture.mode !== "pending") return;
+  const before = snapshot();
+  const existing = noteAt(x, y);
+  if (existing && existing.kind === view.tool) {
+    // grab an existing note to change its length
+    const arr = doc.notes[existing.kind][existing.lane];
+    const note = arr.splice(existing.index, 1)[0];
+    gesture = { ...gesture, mode: "long", kind: existing.kind, lane: existing.lane, note, before };
+  } else {
+    const at = laneAt(x);
+    if (!at) return;
+    const measures = measureStarts(doc.obj, chartEnd());
+    const py = snap(measures, yToPulse(y), view.grid);
+    if (!canPlace(doc.notes[at.kind][at.lane], py, 0)) return;
+    gesture = { ...gesture, mode: "long", kind: at.kind, lane: at.lane, note: { y: py, l: 0 }, before };
+  }
+  navigator.vibrate?.(15);
+  draw();
+}
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!gesture) return;
+  const rect = canvas.getBoundingClientRect();
+  if (gesture.mode === "pinch") {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.abs(a.y - b.y) || 1;
+    view.zoom = Math.min(2, Math.max(0.04, (gesture.zoom * dist) / gesture.dist));
+    // keep the pulse between the fingers where it was
+    const midY = (a.y + b.y) / 2 - rect.top;
+    view.scroll = Math.max(0, gesture.anchor - (H - JUDGE_FROM_BOTTOM - midY) / view.zoom);
+    draw();
+    return;
+  }
+  const dy = e.clientY - gesture.y0;
+  const dx = e.clientX - gesture.x0;
+  if (gesture.mode === "pending" && Math.hypot(dx, dy) > MOVE_PX) {
+    clearTimeout(gesture.timer);
+    gesture.mode = "scroll";
+    gesture.lastY = e.clientY;
+    gesture.lastT = performance.now();
+  }
+  if (gesture.mode === "scroll") {
+    const now = performance.now();
+    view.scroll = Math.max(0, gesture.scroll0 + dy / view.zoom);
+    velocity = (e.clientY - gesture.lastY) / Math.max(1, now - gesture.lastT);
+    gesture.lastY = e.clientY;
+    gesture.lastT = now;
+    draw();
+  } else if (gesture.mode === "long") {
+    const measures = measureStarts(doc.obj, chartEnd());
+    const p = snap(measures, yToPulse(e.clientY - rect.top), view.grid);
+    gesture.note.l = Math.max(0, p - gesture.note.y);
+    // the long note may not run into the next note on its lane
+    const lane = doc.notes[gesture.kind][gesture.lane];
+    const next = lane.filter((n) => n.y > gesture.note.y).reduce((m, n) => Math.min(m, n.y), Infinity);
+    if (gesture.note.y + gesture.note.l >= next) gesture.note.l = Math.max(0, next - gesture.note.y - MEASURE / 64);
+    if (e.clientY - rect.top < 60) view.scroll += 8 / view.zoom; // auto-scroll near the top
+    draw();
+  }
+});
+
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (!gesture) return;
+  clearTimeout(gesture.timer);
+  if (gesture.mode === "pinch") {
+    if (pointers.size === 0) gesture = null;
+    else gesture = { mode: "done" };
+    persist();
+    return;
+  }
+  if (gesture.mode === "pending" && e.type === "pointerup") tap(gesture.x, gesture.y);
+  else if (gesture.mode === "long") {
+    doc.notes[gesture.kind][gesture.lane].push(gesture.note);
+    doc.notes[gesture.kind][gesture.lane].sort((a, b) => a.y - b.y);
+    const before = gesture.before;
+    gesture = null;
+    commit(before);
+    return;
+  } else if (gesture.mode === "scroll") {
+    fling();
+    persist();
+  }
+  gesture = null;
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+
+function tap(x, y) {
+  const before = snapshot();
+  const hit = noteAt(x, y);
+  if (view.tool === "erase" || (hit && hit.kind === view.tool)) {
+    if (!hit) return;
+    doc.notes[hit.kind][hit.lane].splice(hit.index, 1);
+    commit(before);
+    return;
+  }
+  const at = laneAt(x);
+  if (!at) return;
+  const measures = measureStarts(doc.obj, chartEnd());
+  const py = snap(measures, yToPulse(y), view.grid);
+  const lane = doc.notes[at.kind][at.lane];
+  if (!canPlace(lane, py, 0)) return;
+  lane.push({ y: py, l: 0 });
+  lane.sort((a, b) => a.y - b.y);
+  commit(before);
+}
+
+// gentle momentum after a scroll swipe
+let velocity = 0;
+function fling() {
+  let v = velocity * 16; // px per frame
+  const stepFrame = () => {
+    if (Math.abs(v) < 0.5 || gesture) return;
+    view.scroll = Math.max(0, view.scroll + v / view.zoom);
+    v *= 0.94;
+    draw();
+    requestAnimationFrame(stepFrame);
+  };
+  if (Math.abs(v) > 2) requestAnimationFrame(stepFrame);
+}
+
+// ---------------------------------------------------------------- boot
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+window.__kedit = { get doc() { return doc; }, view }; // for tests (view is mutated in place)
+show("home");

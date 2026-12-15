@@ -1,0 +1,4722 @@
+[
+{
+"ctx": "AudioEffectDefDialog",
+"en": " (Preset)",
+"ko": " (프리셋)"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "&Close",
+"ko": "닫기(&C)"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "+ Create Custom Effect",
+"ko": "+ 커스텀 이펙트 추가"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "- Delete Custom Effect",
+"ko": "- 커스텀 이펙트 삭제"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Add Effect Definition",
+"ko": "이펙트 정의 추가"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "An effect with the name \"%1\" already exists.",
+"ko": "\"%1\"이라는 이름의 이펙트가 이미 존재합니다."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Apply Changes",
+"ko": "변경 적용"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Audio Effect Definitions",
+"ko": "오디오 이펙트 정의"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Duplicate Name",
+"ko": "이름 중복"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Edit Audio Effect Definitions",
+"ko": "오디오 이펙트 정의 편집"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Edit as Text...",
+"ko": "텍스트로 편집..."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Effect Params",
+"ko": "이펙트 파라미터"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "FX",
+"ko": "FX"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Laser",
+"ko": "LASER"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Name cannot be empty.",
+"ko": "이름을 입력해 주세요."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Name:",
+"ko": "이름:"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "OK",
+"ko": "확인"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Revert Changes",
+"ko": "변경 되돌리기"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "The name \"%1\" already exists.",
+"ko": "\"%1\"이라는 이름은 이미 존재합니다."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "The name \"%1\" is reserved for a preset effect.",
+"ko": "\"%1\"은 프리셋 이펙트에 예약된 이름입니다."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "The name \"%1\" is reserved.",
+"ko": "\"%1\"은 예약된 이름입니다."
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "There are unapplied changes. Do you want to apply them?",
+"ko": "적용되지 않은 변경이 있습니다. 적용하시겠습니까?"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Unapplied Changes",
+"ko": "적용되지 않은 변경"
+},
+{
+"ctx": "AudioEffectDefDialog",
+"en": "Warning",
+"ko": "경고"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "Effect:",
+"ko": "이펙트:"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "FX Audio Effect Param Change",
+"ko": "FX 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "Laser Audio Effect Param Change",
+"ko": "LASER 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "Param:",
+"ko": "파라미터:"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "Remove",
+"ko": "제거"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "AudioEffectParamChangeDialog",
+"en": "e.g. 1/8, 50%, 100ms",
+"ko": "예: 1/8, 50%, 100ms"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": " sec",
+"ko": " 초"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "%1 Hz",
+"ko": "%1 Hz"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Apply Chart Offset (output audio usable with offset=0)",
+"ko": "채보 오프셋 적용 (offset=0으로 사용할 수 있는 음원을 출력)"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Assist Tick",
+"ko": "ASSIST TICK"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Extend Audio Until SE Finishes",
+"ko": "효과음이 끝날 때까지 오디오 연장"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "FX Audio Effect",
+"ko": "FX 오디오 이펙트"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "FX Chip SE",
+"ko": "칩 FX 효과음"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Format:",
+"ko": "형식:"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Insert Silence at End:",
+"ko": "끝에 무음 삽입:"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Laser Audio Effect",
+"ko": "LASER 오디오 이펙트"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Laser Slam SE",
+"ko": "LASER 직각음"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Legacy f/fp audio sources will be ignored during rendering.",
+"ko": "레거시 f/fp 오디오 소스는 렌더링 중 무시됩니다."
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "OK",
+"ko": "확인"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Render to Audio File",
+"ko": "오디오 파일로 렌더링"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Reset to Defaults",
+"ko": "기본값으로 초기화"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Sample Rate:",
+"ko": "샘플 레이트:"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Song Audio",
+"ko": "악곡 음원"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Sound Effects",
+"ko": "효과음"
+},
+{
+"ctx": "AudioRenderDialog",
+"en": "Trailing Silence",
+"ko": "끝부분 무음"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "%1 file(s) added",
+"ko": "%1개 파일을 추가했습니다"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "%1 value(s) will be changed",
+"ko": "%1개의 값이 변경됩니다"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "+ Add Files...",
+"ko": "＋ 파일 추가..."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "+ Add Folder...",
+"ko": "＋ 폴더에서 일괄 추가..."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Add Files",
+"ko": "파일 추가"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Add Folder",
+"ko": "폴더 추가"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Adding files...",
+"ko": "파일 추가 중..."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Artist (English, optional):",
+"ko": "아티스트 (영문 표기, 선택):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Artist image filename:",
+"ko": "아티스트 이미지 파일명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Artist:",
+"ko": "아티스트:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Audio",
+"ko": "오디오"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Auto",
+"ko": "자동"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Background",
+"ko": "배경"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Background:",
+"ko": "배경:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Batch Edit Chart Metadata",
+"ko": "여러 파일의 채보 설정 일괄 편집"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Changes will be saved to %1 file(s).\nThis operation cannot be undone.\nSave changes?",
+"ko": "%1개의 파일에 덮어쓰기 저장합니다.\n이 작업은 실행 후 되돌릴 수 없습니다.\n덮어쓰기 저장을 실행하시겠습니까?"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Chart Files (*.kson *.ksh)",
+"ko": "채보 파일 (*.kson *.ksh)"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Chart Metadata",
+"ko": "채보 설정"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Chart Metadata (Detailed)",
+"ko": "채보 설정 (상세)"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Custom...",
+"ko": "사용자 지정..."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Deselect All",
+"ko": "선택 해제"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Difficulty:",
+"ko": "난이도:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Discard and Continue",
+"ko": "변경 내용을 버리고 계속"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Discard the current edits and revert to the original values?",
+"ko": "현재 편집 내용을 버리고 편집 전 상태로 되돌리시겠습니까?"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Display BPM:",
+"ko": "표시 BPM:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Effected by:",
+"ko": "적용 이펙트:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Failed to load the following file(s):",
+"ko": "다음 파일을 불러오지 못했습니다:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Failed to save the following file(s):",
+"ko": "다음 파일을 저장하지 못했습니다:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Foreground layer:",
+"ko": "플레이 배경 전면 애니메이션:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Gauge",
+"ko": "게이지"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Genre icon filename (2:1):",
+"ko": "장르 아이콘 파일명 (2:1):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Illustrated by:",
+"ko": "재킷 일러스트레이터명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Information:",
+"ko": "정보:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Jacket illust filepath:",
+"ko": "재킷 이미지 파일명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Level (1-20):",
+"ko": "레벨 (1-20):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Meta Info",
+"ko": "메타 정보"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "No chart files found in the selected folder.",
+"ko": "선택한 폴더에서 채보 파일을 찾을 수 없습니다."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "No values changed",
+"ko": "변경된 값이 없습니다"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Offset (ms):",
+"ko": "악곡 재생 시작 타이밍 (ms):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Overwrite and Continue",
+"ko": "덮어쓰기 저장 후 계속"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Peaking filter delay (ms):",
+"ko": "피킹 필터 지연 (ms):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Preview length (ms):",
+"ko": "선곡 화면 미리듣기 길이 (ms):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Preview start (ms):",
+"ko": "선곡 화면 미리듣기 시작 (ms):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Reduce volume for narrow LASER slams",
+"ko": "폭이 좁은 직각 LASER 음량을 줄임"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Revert to Original Values",
+"ko": "편집 전 상태로 되돌리기"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Save Changes (%1 file(s))",
+"ko": "덮어쓰기 저장 실행(%1개 파일)"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Saved %1 file(s).",
+"ko": "%1개 파일을 저장했습니다."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Saved %1 of %2 file(s).",
+"ko": "%2개 파일 중 %1개를 저장했습니다."
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Select All",
+"ko": "전체 선택"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Song filename:",
+"ko": "악곡 파일명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Song title:",
+"ko": "곡명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Song volume (%):",
+"ko": "악곡 볼륨 (%):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Standard BPM of HiSpeed (0:Auto):",
+"ko": "하이스피드 기준 BPM (0:자동):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "There are unsaved changes to the selected file(s).\nDo you want to overwrite before changing the selection?",
+"ko": "선택한 파일에 저장하지 않은 변경 내용이 있습니다.\n선택을 변경하기 전에 덮어쓰기 저장하시겠습니까?"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "There are unsaved changes to the selected file(s).\nDo you want to overwrite before continuing?",
+"ko": "선택한 파일에 저장하지 않은 변경 내용이 있습니다.\n계속하기 전에 덮어쓰기 저장하시겠습니까?"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "There are unsaved changes.\nDiscard the changes and close?",
+"ko": "저장하지 않은 변경 내용이 있습니다.\n변경 내용을 버리고 닫으시겠습니까?"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Title (English, optional):",
+"ko": "제목 (영문 표기, 선택):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Title image filename:",
+"ko": "제목 이미지 파일명:"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Total (0:Auto, 100-:Manual):",
+"ko": "TOTAL 수치 (0:자동, 100-:수동):"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "Ã Clear List",
+"ko": "× 목록 비우기"
+},
+{
+"ctx": "BatchChartMetaDataDialog",
+"en": "â Remove from List",
+"ko": "− 목록에서 제외"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "%1 file(s) found",
+"ko": "%1개 파일을 찾았습니다"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "%1 file(s) produced warnings:",
+"ko": "%1개 파일에서 경고가 발생했습니다:"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "%1 file(s) selected",
+"ko": "%1개 파일이 선택되었습니다"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": ", %1 skipped",
+"ko": ", %1개 건너뜀"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Batch File Conversion",
+"ko": "파일 일괄 변환"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Browse...",
+"ko": "찾아보기..."
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Continue (Overwrite Existing)",
+"ko": "계속 (기존 파일 덮어쓰기)"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Continue (Skip Existing)",
+"ko": "계속 (기존 파일 건너뛰기)"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Conversion completed. %1 succeeded, %2 failed",
+"ko": "변환 완료. %1개 성공, %2개 실패"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Convert",
+"ko": "변환"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Converting %1 / %2 ...",
+"ko": "변환 중 %1 / %2 ..."
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Direction",
+"ko": "변환 방향"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Files",
+"ko": "파일"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Folder",
+"ko": "폴더"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "KSH Files (*.ksh)",
+"ko": "KSH 파일 (*.ksh)"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "KSH â KSON",
+"ko": "KSH → KSON"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "KSON Files (*.kson)",
+"ko": "KSON 파일 (*.kson)"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "KSON â KSH",
+"ko": "KSON → KSH"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Load error",
+"ko": "불러오기 오류"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "No files found to convert.",
+"ko": "변환할 파일을 찾을 수 없습니다."
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "No files selected",
+"ko": "선택된 파일 없음"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "OK",
+"ko": "확인"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "OK (%1 warning(s))",
+"ko": "확인 (경고 %1개)"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Save error",
+"ko": "저장 오류"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Select Files",
+"ko": "파일 선택"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Select Source Folder",
+"ko": "변환 원본 폴더 선택"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Skipped",
+"ko": "건너뜀"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "Source",
+"ko": "변환 원본"
+},
+{
+"ctx": "BatchConvertDialog",
+"en": "The following %1 file(s) already exist:",
+"ko": "다음 %1개 파일이 이미 존재합니다:"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "%1 ms",
+"ko": "%1 ms"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "1 Beat (%1 ms)",
+"ko": "1박 (%1 ms)"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "1 Measure (%1 ms)",
+"ko": "1마디 (%1 ms)"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Adjust Song Offset",
+"ko": "악곡 오프셋 조정"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Auto-Estimate",
+"ko": "자동 추정"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Failed to estimate offset.",
+"ko": "오프셋을 추정할 수 없습니다."
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Failed to load audio file.",
+"ko": "오디오 파일을 불러오지 못했습니다."
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "No waveform data was decoded.",
+"ko": "파형 데이터를 디코드하지 못했습니다."
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Offset (ms):",
+"ko": "오프셋 (ms):"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Offset Estimation",
+"ko": "오프셋 추정"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Zoom in",
+"ko": "확대"
+},
+{
+"ctx": "BgmOffsetAdjustDialog",
+"en": "Zoom out",
+"ko": "축소"
+},
+{
+"ctx": "ButtonNoteInspector",
+"en": "Audio Effect",
+"ko": "오디오 이펙트"
+},
+{
+"ctx": "ButtonNoteInspector",
+"en": "Key Sound",
+"ko": "효과음"
+},
+{
+"ctx": "ButtonNoteInspector",
+"en": "Lane:",
+"ko": "레인:"
+},
+{
+"ctx": "ButtonNoteInspector",
+"en": "Length:",
+"ko": "길이:"
+},
+{
+"ctx": "ButtonNoteInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Immediate change",
+"ko": "즉시 변경"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Use curve",
+"ko": "커브 사용"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Value (after):",
+"ko": "값 (변경 후):"
+},
+{
+"ctx": "CamValueDialog",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "CameraEventInspector",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "CameraEventInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "ChartDocument",
+"en": "Change Length",
+"ko": "길이 변경"
+},
+{
+"ctx": "ChartDocument",
+"en": "Change Spin Direction",
+"ko": "회전 방향 변경"
+},
+{
+"ctx": "ChartDocument",
+"en": "Cycle FX Effect",
+"ko": "FX 이펙트 전환"
+},
+{
+"ctx": "ChartDocument",
+"en": "Cycle FX Effect (Reverse)",
+"ko": "FX 이펙트 전환(역순)"
+},
+{
+"ctx": "ChartDocument",
+"en": "Delete",
+"ko": "삭제"
+},
+{
+"ctx": "ChartDocument",
+"en": "Drag Move",
+"ko": "드래그 이동"
+},
+{
+"ctx": "ChartDocument",
+"en": "Drag Resize",
+"ko": "드래그 크기 조정"
+},
+{
+"ctx": "ChartDocument",
+"en": "Move",
+"ko": "이동"
+},
+{
+"ctx": "ChartDocument",
+"en": "Toggle Flan/Ga16",
+"ko": "Flan/Ga16 전환"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Artist (English, optional):",
+"ko": "아티스트 (영문 표기, 선택):"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Artist image filename:",
+"ko": "아티스트 이미지 파일명:"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Audio",
+"ko": "오디오"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Auto",
+"ko": "자동"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Chart Metadata (Detailed)",
+"ko": "채보 설정 (상세)"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Display BPM:",
+"ko": "표시 BPM:"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "English Metadata",
+"ko": "영문 표기"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Gauge",
+"ko": "게이지"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Genre icon filename (2:1):",
+"ko": "장르 아이콘 파일명 (2:1):"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Information:",
+"ko": "정보:"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Meta Info",
+"ko": "메타 정보"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Peaking filter delay (ms):",
+"ko": "피킹 필터 지연 (ms):"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Reduce volume for narrow LASER slams",
+"ko": "폭이 좁은 직각 LASER 음량을 줄임"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Standard BPM of HiSpeed (0:Auto):",
+"ko": "하이스피드 기준 BPM (0:자동):"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "The English title or artist contains non-ASCII characters.\nUse ASCII characters for these fields.\nSave anyway?",
+"ko": "제목 또는 아티스트의 영문 표기에 ASCII가 아닌 문자가 포함되어 있습니다.\n이 필드에는 ASCII 문자를 사용해 주세요.\n그래도 저장하시겠습니까?"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Title (English, optional):",
+"ko": "제목 (영문 표기, 선택):"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Title image filename:",
+"ko": "제목 이미지 파일명:"
+},
+{
+"ctx": "ChartMetaDataDetailedDialog",
+"en": "Total (0:Auto, 100-:Manual):",
+"ko": "TOTAL 수치 (0:자동, 100-:수동):"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "&Adjust...",
+"ko": "조정(&A)..."
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Artist:",
+"ko": "아티스트:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Audio",
+"ko": "오디오"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Auto-Estimate",
+"ko": "자동 추정"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "BPM Estimation",
+"ko": "BPM 추정"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "BPM:",
+"ko": "BPM:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Background",
+"ko": "배경"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Background:",
+"ko": "배경:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Chart Metadata",
+"ko": "채보 설정"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Chart data is not available.",
+"ko": "채보 데이터를 사용할 수 없습니다."
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Custom...",
+"ko": "사용자 지정..."
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Difficulty:",
+"ko": "난이도:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Effected by:",
+"ko": "적용 이펙트:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Failed to estimate BPM.",
+"ko": "BPM을 추정할 수 없습니다."
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "File not found: %1",
+"ko": "파일을 찾을 수 없습니다: %1"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Foreground layer:",
+"ko": "플레이 배경 전면 애니메이션:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Illustrated by:",
+"ko": "재킷 일러스트레이터명:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Jacket illust filepath:",
+"ko": "재킷 이미지 파일명:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Level (1-20):",
+"ko": "레벨 (1-20):"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Meta Info",
+"ko": "메타 정보"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Offset (ms):",
+"ko": "악곡 재생 시작 타이밍 (ms):"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Preview length (ms):",
+"ko": "선곡 화면 미리듣기 길이 (ms):"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Preview start (ms):",
+"ko": "선곡 화면 미리듣기 시작 (ms):"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Song Offset",
+"ko": "악곡 오프셋"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Song filename is empty.",
+"ko": "악곡 파일명이 비어 있습니다."
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Song filename:",
+"ko": "악곡 파일명:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Song title:",
+"ko": "곡명:"
+},
+{
+"ctx": "ChartMetaDataDialog",
+"en": "Song volume (%):",
+"ko": "악곡 볼륨 (%):"
+},
+{
+"ctx": "CommentEventInspector",
+"en": "Text:",
+"ko": "텍스트:"
+},
+{
+"ctx": "CommentEventInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "DragZoomBox",
+"en": "Horizontal Zoom (%1 + Mouse Wheel)",
+"ko": "가로 방향 줌 (%1 + 마우스 휠)"
+},
+{
+"ctx": "DragZoomBox",
+"en": "Vertical Zoom (%1 + Mouse Wheel)",
+"ko": "세로 방향 줌 (%1 + 마우스 휠)"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "(None)",
+"ko": "(없음)"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "+ Add param override",
+"ko": "+ 파라미터 덮어쓰기 추가"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "Add param override",
+"ko": "파라미터 덮어쓰기 추가"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "Name",
+"ko": "이름"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "Note param overrides",
+"ko": "노트 개별 파라미터 덮어쓰기"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "FXAudioEffectEditor",
+"en": "Value",
+"ko": "값"
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "FX Chip Key Sound",
+"ko": "칩 효과음 설정"
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "Filename:",
+"ko": "파일명:"
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "None",
+"ko": "없음"
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "Other...",
+"ko": "기타..."
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "Sound:",
+"ko": "사운드:"
+},
+{
+"ctx": "FXChipKeySoundDialog",
+"en": "Volume:",
+"ko": "볼륨:"
+},
+{
+"ctx": "FXChipKeySoundEditor",
+"en": "Filename:",
+"ko": "파일명:"
+},
+{
+"ctx": "FXChipKeySoundEditor",
+"en": "None",
+"ko": "없음"
+},
+{
+"ctx": "FXChipKeySoundEditor",
+"en": "Other...",
+"ko": "기타..."
+},
+{
+"ctx": "FXChipKeySoundEditor",
+"en": "Sound:",
+"ko": "사운드:"
+},
+{
+"ctx": "FXChipKeySoundEditor",
+"en": "Volume:",
+"ko": "볼륨:"
+},
+{
+"ctx": "FXParamChangeInspector",
+"en": "Effect:",
+"ko": "이펙트:"
+},
+{
+"ctx": "FXParamChangeInspector",
+"en": "Param:",
+"ko": "파라미터:"
+},
+{
+"ctx": "FXParamChangeInspector",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "FXParamChangeInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Fast Forward (%1+Right)",
+"ko": "빨리 감기 (%1+Right)"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "HS:",
+"ko": "HS:"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Hi-Speed",
+"ko": "하이스피드"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Hi-Speed:",
+"ko": "하이스피드:"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Play/Pause (%1+Enter)",
+"ko": "재생/일시 정지 (%1+Enter)"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Rewind (%1+Left)",
+"ko": "되감기 (%1+Left)"
+},
+{
+"ctx": "GamePreviewPanel",
+"en": "Stop (Space)",
+"ko": "화면 정지 (Space)"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+Shift+â/â:</b> Move Laser Start Horizontally",
+"ko": "<b>%1+Shift+←/→:</b> LASER 시작점을 좌우 이동"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Change Spin Direction",
+"ko": "<b>%1+←/→:</b> 회전 방향 변경"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Move Lane",
+"ko": "<b>%1+←/→:</b> 레인 이동"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Move Laser End Horizontally / Change Spin Direction",
+"ko": "<b>%1+←/→:</b> LASER 끝점을 좌우 이동 / 회전 방향 변경"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Change Selected Note Length",
+"ko": "<b>%1+↑/↓:</b> 선택한 노트 길이 변경"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Change Selection Length",
+"ko": "<b>%1+↑/↓:</b> 선택 요소 길이 변경"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "<b>%1+â/â:</b> Move Laser End Vertically",
+"ko": "<b>%1+↑/↓:</b> LASER 끝점을 위아래로 이동"
+},
+{
+"ctx": "GlobalViewPanel",
+"en": "Measure %1\n%2",
+"ko": "%1마디째\n%2"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Immediate change",
+"ko": "즉시 변경"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Use curve",
+"ko": "커브 사용"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Value (after):",
+"ko": "값 (변경 후):"
+},
+{
+"ctx": "GraphPointEditor",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "1 Measure",
+"ko": "1마디 (4박)"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "1/2 Beat",
+"ko": "1/2마디 (2박)"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "1/4 Beat",
+"ko": "1/4마디 (1박)"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "2 Measures",
+"ko": "2마디"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "4 Measures",
+"ko": "4마디"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "8 Measures",
+"ko": "8마디"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "Insert Blank",
+"ko": "공백 삽입"
+},
+{
+"ctx": "InsertBlankDialog",
+"en": "Length:",
+"ko": "길이:"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Click:</b> Cycle Audio Effect Type",
+"ko": "<b>%1+클릭:</b> 오디오 이펙트 종류 전환"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Click:</b> Cycle Spin Type",
+"ko": "<b>%1+클릭:</b> 회전 이펙트 종류 전환"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Click:</b> Insert Time Sig Change",
+"ko": "<b>%1+클릭:</b> 박자 변경 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Click:</b> Insert from Non-Edge Position",
+"ko": "<b>%1+클릭:</b> 좌우 끝 이외의 위치에서 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Click:</b> Key Sound",
+"ko": "<b>%1+클릭:</b> 칩 효과음 설정"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Shift+Click:</b> Toggle Wide (Keep Position)",
+"ko": "<b>%1+Shift + 클릭:</b> 레인 이탈 전환 (위치 유지)"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>%1+Shift+R-Click:</b> Toggle Wide (Keep Values)",
+"ko": "<b>%1+Shift + 우클릭:</b> 레인 이탈 전환 (값 유지)"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Cycle Audio Effect Type",
+"ko": "<b>클릭:</b> 오디오 이펙트 종류 전환"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Erase",
+"ko": "<b>클릭:</b> 지우기"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert BPM Change",
+"ko": "<b>클릭:</b> BPM 변경 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Center Split",
+"ko": "<b>클릭:</b> 레인 중앙 분리 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Chip BT Note",
+"ko": "<b>클릭:</b> 칩 BT 노트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Chip FX Note",
+"ko": "<b>클릭:</b> 칩 FX 노트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Comment",
+"ko": "<b>클릭:</b> 주석 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Laser Audio Effect Gain",
+"ko": "<b>클릭:</b> LASER 오디오 이펙트 강도 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Laser Note",
+"ko": "<b>클릭:</b> LASER 노트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Long BT Note",
+"ko": "<b>클릭:</b> 롱 BT 노트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Long FX Note",
+"ko": "<b>클릭:</b> 롱 FX 노트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Param Change",
+"ko": "<b>클릭:</b> 파라미터 변경 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Rotation",
+"ko": "<b>클릭:</b> 회전 각도 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Scroll Speed",
+"ko": "<b>클릭:</b> 채보 속도 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Slam Sound Type",
+"ko": "<b>클릭:</b> 직각음 종류 지정 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Slam Volume Change",
+"ko": "<b>클릭:</b> 직각음 볼륨 변경 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Spin",
+"ko": "<b>클릭:</b> 회전 이펙트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Stop",
+"ko": "<b>클릭:</b> 화면 정지 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Tilt",
+"ko": "<b>클릭:</b> 기울기 이펙트 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Zoom Bottom",
+"ko": "<b>클릭:</b> 레인 확대(하단) 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Zoom Side",
+"ko": "<b>클릭:</b> 레인 좌우 이동 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Insert Zoom Top",
+"ko": "<b>클릭:</b> 레인 확대(상단) 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Click:</b> Move Cursor",
+"ko": "<b>클릭:</b> 커서 이동"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>R-Click:</b> Erase",
+"ko": "<b>우클릭:</b> 지우기"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Shift+Click:</b> Insert Half Spin",
+"ko": "<b>Shift + 클릭:</b> 반회전 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Shift+Click:</b> Insert from Previous Laser",
+"ko": "<b>Shift + 클릭:</b> 이전 LASER에 연결하여 삽입"
+},
+{
+"ctx": "KeyGuideWidget",
+"en": "<b>Shift+Click:</b> Reverse",
+"ko": "<b>Shift + 클릭:</b> 역순"
+},
+{
+"ctx": "LaserEffectChangeInspector",
+"en": "Effect:",
+"ko": "이펙트:"
+},
+{
+"ctx": "LaserEffectChangeInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LaserFilterGainDialog",
+"en": "Gain:",
+"ko": "강도:"
+},
+{
+"ctx": "LaserFilterGainDialog",
+"en": "Laser Audio Effect Gain",
+"ko": "LASER 오디오 이펙트 강도"
+},
+{
+"ctx": "LaserFilterGainInspector",
+"en": "Gain (%):",
+"ko": "강도 (%):"
+},
+{
+"ctx": "LaserFilterGainInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LaserParamChangeInspector",
+"en": "Effect:",
+"ko": "이펙트:"
+},
+{
+"ctx": "LaserParamChangeInspector",
+"en": "Param:",
+"ko": "파라미터:"
+},
+{
+"ctx": "LaserParamChangeInspector",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "LaserParamChangeInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "End X (%):",
+"ko": "끝 X (%):"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Lane:",
+"ko": "레인:"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Length:",
+"ko": "길이:"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Start X (%):",
+"ko": "시작 X (%):"
+},
+{
+"ctx": "LaserSegmentInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LaserSlamSoundDialog",
+"en": "Default",
+"ko": "기본값"
+},
+{
+"ctx": "LaserSlamSoundDialog",
+"en": "Filename:",
+"ko": "파일명:"
+},
+{
+"ctx": "LaserSlamSoundDialog",
+"en": "Laser Slam Sound",
+"ko": "직각음 종류"
+},
+{
+"ctx": "LaserSlamSoundDialog",
+"en": "Other...",
+"ko": "기타..."
+},
+{
+"ctx": "LaserSlamSoundDialog",
+"en": "Sound:",
+"ko": "사운드:"
+},
+{
+"ctx": "LaserSlamSoundInspector",
+"en": "Sound:",
+"ko": "사운드:"
+},
+{
+"ctx": "LaserSlamSoundInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LaserSlamVolumeDialog",
+"en": "Slam Volume",
+"ko": "직각음 볼륨"
+},
+{
+"ctx": "LaserSlamVolumeDialog",
+"en": "Volume:",
+"ko": "볼륨:"
+},
+{
+"ctx": "LaserSlamVolumeInspector",
+"en": "Volume (%):",
+"ko": "볼륨 (%):"
+},
+{
+"ctx": "LaserSlamVolumeInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "LayerPanel",
+"en": "BPM / Time Signature",
+"ko": "BPM / 박자"
+},
+{
+"ctx": "LayerPanel",
+"en": "Center Split",
+"ko": "레인 중앙 분리"
+},
+{
+"ctx": "LayerPanel",
+"en": "Chip BT Note",
+"ko": "칩 BT 노트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Chip FX Note",
+"ko": "칩 FX 노트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Comment",
+"ko": "주석"
+},
+{
+"ctx": "LayerPanel",
+"en": "FX Audio Effect Param Change",
+"ko": "FX 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "LayerPanel",
+"en": "Laser Audio Effect Gain",
+"ko": "LASER 오디오 이펙트 강도"
+},
+{
+"ctx": "LayerPanel",
+"en": "Laser Audio Effect Param Change",
+"ko": "LASER 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "LayerPanel",
+"en": "Laser Effect",
+"ko": "LASER 오디오 이펙트 종류"
+},
+{
+"ctx": "LayerPanel",
+"en": "Laser L",
+"ko": "왼쪽(파랑) LASER"
+},
+{
+"ctx": "LayerPanel",
+"en": "Laser R",
+"ko": "오른쪽(빨강) LASER"
+},
+{
+"ctx": "LayerPanel",
+"en": "Long BT Note",
+"ko": "롱 BT 노트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Long FX Note",
+"ko": "롱 FX 노트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Rotation Degrees",
+"ko": "회전 각도"
+},
+{
+"ctx": "LayerPanel",
+"en": "Scroll Speed",
+"ko": "채보 속도"
+},
+{
+"ctx": "LayerPanel",
+"en": "Show All",
+"ko": "모두 표시"
+},
+{
+"ctx": "LayerPanel",
+"en": "Slam Sound",
+"ko": "직각음 종류"
+},
+{
+"ctx": "LayerPanel",
+"en": "Slam Volume",
+"ko": "직각음 볼륨"
+},
+{
+"ctx": "LayerPanel",
+"en": "Solo",
+"ko": "단독 표시"
+},
+{
+"ctx": "LayerPanel",
+"en": "Spin",
+"ko": "회전 이펙트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Stop",
+"ko": "화면 정지"
+},
+{
+"ctx": "LayerPanel",
+"en": "Tilt",
+"ko": "기울기 이펙트"
+},
+{
+"ctx": "LayerPanel",
+"en": "Zoom Bottom",
+"ko": "레인 확대(하단)"
+},
+{
+"ctx": "LayerPanel",
+"en": "Zoom Side",
+"ko": "레인 좌우 이동"
+},
+{
+"ctx": "LayerPanel",
+"en": "Zoom Top",
+"ko": "레인 확대(상단)"
+},
+{
+"ctx": "MainWindow",
+"en": "&About",
+"ko": "정보(&A)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Assist Tick",
+"ko": "ASSIST TICK(&A)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Chart",
+"ko": "채보(&C)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Copy",
+"ko": "복사(&C)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Delete",
+"ko": "삭제(&D)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Deselect",
+"ko": "선택 해제(&D)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Edit",
+"ko": "편집(&E)"
+},
+{
+"ctx": "MainWindow",
+"en": "&FX Audio Effects",
+"ko": "FX 오디오 이펙트(&F)"
+},
+{
+"ctx": "MainWindow",
+"en": "&File",
+"ko": "파일(&F)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Global View",
+"ko": "전체 뷰(&G)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Half Speed Playback",
+"ko": "저속 재생(50%)(&H)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Help",
+"ko": "도움말(&H)"
+},
+{
+"ctx": "MainWindow",
+"en": "&License Notices...",
+"ko": "라이선스 고지(&L)..."
+},
+{
+"ctx": "MainWindow",
+"en": "&Local View",
+"ko": "주변 뷰(&L)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Loop Playback",
+"ko": "루프 재생(&L)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Medium",
+"ko": "보통(&M)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Mirror Selection",
+"ko": "선택 노트 좌우 반전(&M)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Narrow",
+"ko": "좁게(&N)"
+},
+{
+"ctx": "MainWindow",
+"en": "&New",
+"ko": "새로 만들기(&N)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Open Scripts Folder",
+"ko": "스크립트 폴더 열기(&O)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Open Trace to Overlay...",
+"ko": "트레이스 불러오기(&O)..."
+},
+{
+"ctx": "MainWindow",
+"en": "&Open...",
+"ko": "열기(&O)..."
+},
+{
+"ctx": "MainWindow",
+"en": "&Paste",
+"ko": "붙여넣기(&P)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Play",
+"ko": "재생(&P)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Play/Stop",
+"ko": "재생/정지(&P)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Preferences...",
+"ko": "환경설정(&P)..."
+},
+{
+"ctx": "MainWindow",
+"en": "&Quantize",
+"ko": "퀀타이즈(&Q)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Randomize Selection",
+"ko": "선택 노트 랜덤 배치(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Redo",
+"ko": "다시 실행(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Reload Scripts",
+"ko": "스크립트 다시 불러오기(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Render to Audio File...",
+"ko": "오디오 파일로 렌더링(&R)..."
+},
+{
+"ctx": "MainWindow",
+"en": "&Reset Layout",
+"ko": "레이아웃 초기화(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Reset Trace Position",
+"ko": "트레이스 위치 초기화(&I)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Reset Zoom",
+"ko": "줌 초기화(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Reveal Current Chart File in Explorer",
+"ko": "현재 차트 파일을 탐색기에서 표시(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Reveal Current Chart File in Finder",
+"ko": "현재 차트 파일을 Finder에서 표시(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Save",
+"ko": "저장(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Scripts",
+"ko": "스크립트(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Show Trace",
+"ko": "트레이스 표시(&V)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Synchro Scroll",
+"ko": "싱크로 스크롤(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Test Play",
+"ko": "테스트 플레이(&T)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Tool",
+"ko": "도구(&T)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Trace",
+"ko": "트레이스(&T)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Undo",
+"ko": "실행 취소(&U)"
+},
+{
+"ctx": "MainWindow",
+"en": "&View",
+"ko": "보기(&V)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Wide",
+"ko": "넓게(&W)"
+},
+{
+"ctx": "MainWindow",
+"en": "&Window",
+"ko": "창(&W)"
+},
+{
+"ctx": "MainWindow",
+"en": "'%1' has been modified.\nDo you want to overwrite?",
+"ko": "'%1' 파일이 변경되었습니다.\n덮어쓰시겠습니까?"
+},
+{
+"ctx": "MainWindow",
+"en": "(No Recent Files)",
+"ko": "(최근 파일 없음)"
+},
+{
+"ctx": "MainWindow",
+"en": "(Untitled)",
+"ko": "(제목 없음)"
+},
+{
+"ctx": "MainWindow",
+"en": "12th",
+"ko": "12분"
+},
+{
+"ctx": "MainWindow",
+"en": "16th",
+"ko": "16분"
+},
+{
+"ctx": "MainWindow",
+"en": "192nd",
+"ko": "192분"
+},
+{
+"ctx": "MainWindow",
+"en": "24th",
+"ko": "24분"
+},
+{
+"ctx": "MainWindow",
+"en": "32nd",
+"ko": "32분"
+},
+{
+"ctx": "MainWindow",
+"en": "48th",
+"ko": "48분"
+},
+{
+"ctx": "MainWindow",
+"en": "4th",
+"ko": "4분"
+},
+{
+"ctx": "MainWindow",
+"en": "64th",
+"ko": "64분"
+},
+{
+"ctx": "MainWindow",
+"en": "8th",
+"ko": "8분"
+},
+{
+"ctx": "MainWindow",
+"en": "96th",
+"ko": "96분"
+},
+{
+"ctx": "MainWindow",
+"en": "About K-Shoot Editor",
+"ko": "K-Shoot Editor 정보"
+},
+{
+"ctx": "MainWindow",
+"en": "All Supported Files (*.kson *.ksh);;KSON Files (*.kson);;KSH Files (Legacy Format) (*.ksh);;All Files (*)",
+"ko": "지원하는 모든 파일 (*.kson *.ksh);;KSON 파일 (*.kson);;KSH 파일 (레거시 형식) (*.ksh);;모든 파일 (*)"
+},
+{
+"ctx": "MainWindow",
+"en": "Assist Tick V&olume",
+"ko": "ASSIST TICK 볼륨(&O)"
+},
+{
+"ctx": "MainWindow",
+"en": "Assist Tick Volume",
+"ko": "ASSIST TICK 볼륨"
+},
+{
+"ctx": "MainWindow",
+"en": "Audio &Effect Definitions...",
+"ko": "오디오 이펙트 정의(&E)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Audio Initialization Failed",
+"ko": "오디오 초기화 실패"
+},
+{
+"ctx": "MainWindow",
+"en": "Batch &Edit Chart Metadata...",
+"ko": "여러 파일의 채보 설정 일괄 편집(&E)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Batch Edit Chart Metadata",
+"ko": "여러 파일의 채보 설정 일괄 편집"
+},
+{
+"ctx": "MainWindow",
+"en": "Batch File &Conversion...",
+"ko": "파일 일괄 변환(&C)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Cancel 16th Segment After Laser Slam",
+"ko": "직각 LASER 직후의 16분 세그먼트 삽입 방지"
+},
+{
+"ctx": "MainWindow",
+"en": "Chart",
+"ko": "채보"
+},
+{
+"ctx": "MainWindow",
+"en": "Chart &Metadata...",
+"ko": "채보 설정(&M)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Chart Metadata",
+"ko": "채보 설정"
+},
+{
+"ctx": "MainWindow",
+"en": "Chart Metadata (&Detailed)...",
+"ko": "채보 설정 (상세)(&D)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Column &Spacing",
+"ko": "열 간격(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "Column Spacing",
+"ko": "열 간격"
+},
+{
+"ctx": "MainWindow",
+"en": "Copy",
+"ko": "복사"
+},
+{
+"ctx": "MainWindow",
+"en": "Cu&t",
+"ko": "잘라내기(&T)"
+},
+{
+"ctx": "MainWindow",
+"en": "Cursor / Selection",
+"ko": "커서/선택"
+},
+{
+"ctx": "MainWindow",
+"en": "Cut",
+"ko": "잘라내기"
+},
+{
+"ctx": "MainWindow",
+"en": "Cycle FX Audio Effect",
+"ko": "FX 오디오 이펙트 전환"
+},
+{
+"ctx": "MainWindow",
+"en": "Cycle FX Audio Effect (Reverse)",
+"ko": "FX 오디오 이펙트 전환(역순)"
+},
+{
+"ctx": "MainWindow",
+"en": "Delete Range",
+"ko": "범위 삭제"
+},
+{
+"ctx": "MainWindow",
+"en": "Delete Selected &Range",
+"ko": "선택 범위 삭제(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "E&xit",
+"ko": "종료(&X)"
+},
+{
+"ctx": "MainWindow",
+"en": "Edit",
+"ko": "편집"
+},
+{
+"ctx": "MainWindow",
+"en": "Error",
+"ko": "에러"
+},
+{
+"ctx": "MainWindow",
+"en": "Expand Cursor Range",
+"ko": "커서 범위 확장"
+},
+{
+"ctx": "MainWindow",
+"en": "Expand Cursor Range by Column",
+"ko": "커서 범위를 열 단위로 확장"
+},
+{
+"ctx": "MainWindow",
+"en": "Extend Selection Length",
+"ko": "선택 요소 길이 늘리기"
+},
+{
+"ctx": "MainWindow",
+"en": "Extend Selection to End",
+"ko": "선택 영역을 끝 지점까지 확장"
+},
+{
+"ctx": "MainWindow",
+"en": "Extend Selection to Start",
+"ko": "선택 영역을 시작 지점까지 확장"
+},
+{
+"ctx": "MainWindow",
+"en": "Extend/Shrink Selection (Down)",
+"ko": "선택 영역을 아래쪽으로 확장/축소"
+},
+{
+"ctx": "MainWindow",
+"en": "Extend/Shrink Selection (Up)",
+"ko": "선택 영역을 위쪽으로 확장/축소"
+},
+{
+"ctx": "MainWindow",
+"en": "FX Chip &Key Sounds",
+"ko": "칩 FX 효과음(&K)"
+},
+{
+"ctx": "MainWindow",
+"en": "Failed to initialize BASS audio library.\nSpeakers might be disconnected or disabled.\n(BASS error code: %1)",
+"ko": "BASS 오디오 라이브러리 초기화에 실패했습니다.\n스피커가 연결 해제되었거나 비활성화되어 있을 수 있습니다.\n(BASS 오류 코드: %1)"
+},
+{
+"ctx": "MainWindow",
+"en": "Failed to load the trace chart.",
+"ko": "트레이스 채보를 불러오지 못했습니다."
+},
+{
+"ctx": "MainWindow",
+"en": "Failed to open file: %1",
+"ko": "파일을 열지 못했습니다: %1"
+},
+{
+"ctx": "MainWindow",
+"en": "Failed to save file: %1",
+"ko": "파일을 저장하지 못했습니다: %1"
+},
+{
+"ctx": "MainWindow",
+"en": "Failed to start the game.\nPlease check the game executable path in Preferences.",
+"ko": "게임을 시작하지 못했습니다.\n환경 설정에서 게임 실행 파일 경로를 확인해 주십시오."
+},
+{
+"ctx": "MainWindow",
+"en": "File",
+"ko": "파일"
+},
+{
+"ctx": "MainWindow",
+"en": "File not found: %1",
+"ko": "파일을 찾을 수 없습니다: %1"
+},
+{
+"ctx": "MainWindow",
+"en": "Focus Inspector",
+"ko": "인스펙터에 포커스"
+},
+{
+"ctx": "MainWindow",
+"en": "Focus Local View",
+"ko": "주변 뷰에 포커스"
+},
+{
+"ctx": "MainWindow",
+"en": "Global View",
+"ko": "전체 뷰"
+},
+{
+"ctx": "MainWindow",
+"en": "Insert &Blank...",
+"ko": "공백 삽입(&B)..."
+},
+{
+"ctx": "MainWindow",
+"en": "K-Shoot Editor",
+"ko": "K-Shoot Editor"
+},
+{
+"ctx": "MainWindow",
+"en": "KSON Files (*.kson);;KSH Files (Legacy Format) (*.ksh)",
+"ko": "KSON 파일 (*.kson);;KSH 파일 (레거시 형식) (*.ksh)"
+},
+{
+"ctx": "MainWindow",
+"en": "LASER &Slam Sounds",
+"ko": "LASER 직각음(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "LASER Audio &Effects",
+"ko": "LASER 오디오 이펙트(&E)"
+},
+{
+"ctx": "MainWindow",
+"en": "Laser Placement: Detailed",
+"ko": "LASER 오브젝트 배치: 세밀하게"
+},
+{
+"ctx": "MainWindow",
+"en": "Laser Placement: Detailed (Legacy)",
+"ko": "LASER 오브젝트 배치: 세밀하게(레거시)"
+},
+{
+"ctx": "MainWindow",
+"en": "Laser Placement: Most Detailed",
+"ko": "LASER 오브젝트 배치: 가장 세밀하게"
+},
+{
+"ctx": "MainWindow",
+"en": "Laser Placement: Standard",
+"ko": "LASER 오브젝트 배치: 표준"
+},
+{
+"ctx": "MainWindow",
+"en": "Layers",
+"ko": "레이어"
+},
+{
+"ctx": "MainWindow",
+"en": "Local View",
+"ko": "주변 뷰"
+},
+{
+"ctx": "MainWindow",
+"en": "MP3 Files (*.mp3)",
+"ko": "MP3 파일 (*.mp3)"
+},
+{
+"ctx": "MainWindow",
+"en": "MP4 Files (*.mp4)",
+"ko": "MP4 파일 (*.mp4)"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Cursor Down",
+"ko": "커서를 아래로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Cursor Left",
+"ko": "커서를 왼쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Cursor Right",
+"ko": "커서를 오른쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Cursor Up",
+"ko": "커서를 위로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Down",
+"ko": "아래로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Laser Start Left",
+"ko": "LASER 시작점을 왼쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Laser Start Right",
+"ko": "LASER 시작점을 오른쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Selection Left",
+"ko": "선택 항목을 왼쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Selection Right",
+"ko": "선택 항목을 오른쪽으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move Up",
+"ko": "위로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move to End",
+"ko": "끝 지점으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "Move to Start",
+"ko": "시작 지점으로 이동"
+},
+{
+"ctx": "MainWindow",
+"en": "New",
+"ko": "새로 만들기"
+},
+{
+"ctx": "MainWindow",
+"en": "New &Window",
+"ko": "새 창(&W)"
+},
+{
+"ctx": "MainWindow",
+"en": "OGG Files (*.ogg)",
+"ko": "OGG 파일 (*.ogg)"
+},
+{
+"ctx": "MainWindow",
+"en": "Open",
+"ko": "열기"
+},
+{
+"ctx": "MainWindow",
+"en": "Open &Recent",
+"ko": "최근 파일 열기(&R)"
+},
+{
+"ctx": "MainWindow",
+"en": "Open Chart",
+"ko": "채보 열기"
+},
+{
+"ctx": "MainWindow",
+"en": "Open Trace Chart",
+"ko": "트레이스 채보 열기"
+},
+{
+"ctx": "MainWindow",
+"en": "Open the output folder?",
+"ko": "출력 폴더를 여시겠습니까?"
+},
+{
+"ctx": "MainWindow",
+"en": "Other (%1%)",
+"ko": "기타 (%1%)"
+},
+{
+"ctx": "MainWindow",
+"en": "Other...",
+"ko": "기타..."
+},
+{
+"ctx": "MainWindow",
+"en": "Overwrite as KSH",
+"ko": "KSH로 덮어쓰기"
+},
+{
+"ctx": "MainWindow",
+"en": "Paste",
+"ko": "붙여넣기"
+},
+{
+"ctx": "MainWindow",
+"en": "Play",
+"ko": "재생"
+},
+{
+"ctx": "MainWindow",
+"en": "Play/P&ause",
+"ko": "재생/일시정지(&A)"
+},
+{
+"ctx": "MainWindow",
+"en": "Play/Stop (Slow)",
+"ko": "재생/정지(저속)"
+},
+{
+"ctx": "MainWindow",
+"en": "Playback &Volume",
+"ko": "재생 볼륨(&V)"
+},
+{
+"ctx": "MainWindow",
+"en": "Playback Volume",
+"ko": "재생 볼륨"
+},
+{
+"ctx": "MainWindow",
+"en": "Please save the file before batch editing.",
+"ko": "일괄 편집 전에 채보 파일을 저장해 주십시오."
+},
+{
+"ctx": "MainWindow",
+"en": "Please save the file before rendering.",
+"ko": "렌더링하기 전에 파일을 저장해 주세요."
+},
+{
+"ctx": "MainWindow",
+"en": "Please save the file before test play.",
+"ko": "테스트 플레이 전에 파일을 저장해 주십시오."
+},
+{
+"ctx": "MainWindow",
+"en": "Please select a range first.",
+"ko": "먼저 범위를 선택해 주세요."
+},
+{
+"ctx": "MainWindow",
+"en": "Please specify the game executable path in Preferences before opening the songs folder.",
+"ko": "songs 폴더를 열려면 환경 설정에서 게임 실행 파일 경로를 지정하세요."
+},
+{
+"ctx": "MainWindow",
+"en": "Preview",
+"ko": "미리보기"
+},
+{
+"ctx": "MainWindow",
+"en": "Properties",
+"ko": "속성"
+},
+{
+"ctx": "MainWindow",
+"en": "Quantize",
+"ko": "퀀타이즈"
+},
+{
+"ctx": "MainWindow",
+"en": "Redo",
+"ko": "다시 실행"
+},
+{
+"ctx": "MainWindow",
+"en": "Render Auto Play &Movie...",
+"ko": "오토플레이 동영상으로 렌더링(&M)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Render Auto Play Movie",
+"ko": "오토플레이 동영상으로 렌더링"
+},
+{
+"ctx": "MainWindow",
+"en": "Render to Audio File",
+"ko": "오디오 파일로 렌더링"
+},
+{
+"ctx": "MainWindow",
+"en": "Rendering Audio File...",
+"ko": "오디오 파일 렌더링 중..."
+},
+{
+"ctx": "MainWindow",
+"en": "Rendering Auto Play Movie...",
+"ko": "오토플레이 동영상 렌더링 중..."
+},
+{
+"ctx": "MainWindow",
+"en": "Rendering completed successfully.",
+"ko": "렌더링이 완료되었습니다."
+},
+{
+"ctx": "MainWindow",
+"en": "Rendering failed.",
+"ko": "렌더링에 실패했습니다."
+},
+{
+"ctx": "MainWindow",
+"en": "Reveal &Songs Folder in Explorer",
+"ko": "songs 폴더를 탐색기에서 표시(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "Reveal &Songs Folder in Finder",
+"ko": "songs 폴더를 Finder에서 표시(&S)"
+},
+{
+"ctx": "MainWindow",
+"en": "S&wap Laser Color",
+"ko": "LASER 색상 반전(&W)"
+},
+{
+"ctx": "MainWindow",
+"en": "Save",
+"ko": "저장"
+},
+{
+"ctx": "MainWindow",
+"en": "Save &As...",
+"ko": "다른 이름으로 저장(&A)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Save Audio File",
+"ko": "오디오 파일 저장"
+},
+{
+"ctx": "MainWindow",
+"en": "Save Auto Play Movie",
+"ko": "오토플레이 동영상 저장"
+},
+{
+"ctx": "MainWindow",
+"en": "Save Chart",
+"ko": "채보 저장"
+},
+{
+"ctx": "MainWindow",
+"en": "Save as KSON...",
+"ko": "KSON으로 저장..."
+},
+{
+"ctx": "MainWindow",
+"en": "Script Error",
+"ko": "스크립트 오류"
+},
+{
+"ctx": "MainWindow",
+"en": "Script Shortcut &Key Settings...",
+"ko": "스크립트 단축키 설정(&K)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll Back by Page",
+"ko": "이전 페이지로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll Forward by Page",
+"ko": "다음 페이지로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll Left",
+"ko": "왼쪽으로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll Right",
+"ko": "오른쪽으로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll View to End",
+"ko": "보기를 끝 위치로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Scroll View to Start",
+"ko": "보기를 시작 위치로 스크롤"
+},
+{
+"ctx": "MainWindow",
+"en": "Select &All",
+"ko": "모두 선택(&A)"
+},
+{
+"ctx": "MainWindow",
+"en": "Select All by &Type...",
+"ko": "종류별 모두 선택(&T)..."
+},
+{
+"ctx": "MainWindow",
+"en": "Select Next Element / Next Measure",
+"ko": "다음 요소 / 다음 마디 선택"
+},
+{
+"ctx": "MainWindow",
+"en": "Select Previous Element / Previous Measure",
+"ko": "이전 요소 / 이전 마디 선택"
+},
+{
+"ctx": "MainWindow",
+"en": "Set Column Spacing to Medium",
+"ko": "열 간격을 보통으로 설정"
+},
+{
+"ctx": "MainWindow",
+"en": "Set Column Spacing to Narrow",
+"ko": "열 간격을 좁게 설정"
+},
+{
+"ctx": "MainWindow",
+"en": "Set Column Spacing to Wide",
+"ko": "열 간격을 넓게 설정"
+},
+{
+"ctx": "MainWindow",
+"en": "Set Preview Start to Cursor &Time",
+"ko": "미리듣기 시작 위치를 커서 시간으로 설정(&T)"
+},
+{
+"ctx": "MainWindow",
+"en": "Set Quantize to %1",
+"ko": "퀀타이즈를 %1(으)로 설정"
+},
+{
+"ctx": "MainWindow",
+"en": "Shift Trace Position &Down",
+"ko": "트레이스 위치를 아래로 이동(&D)"
+},
+{
+"ctx": "MainWindow",
+"en": "Shift Trace Position &Up",
+"ko": "트레이스 위치를 위로 이동(&U)"
+},
+{
+"ctx": "MainWindow",
+"en": "Shift Trace Position Down by One M&easure",
+"ko": "트레이스 위치를 1마디 아래로 이동(&E)"
+},
+{
+"ctx": "MainWindow",
+"en": "Shift Trace Position Up by One &Measure",
+"ko": "트레이스 위치를 1마디 위로 이동(&M)"
+},
+{
+"ctx": "MainWindow",
+"en": "Shrink Cursor Range",
+"ko": "커서 범위 축소"
+},
+{
+"ctx": "MainWindow",
+"en": "Shrink Cursor Range by Column",
+"ko": "커서 범위를 열 단위로 축소"
+},
+{
+"ctx": "MainWindow",
+"en": "Shrink Selection Length",
+"ko": "선택 요소 길이 줄이기"
+},
+{
+"ctx": "MainWindow",
+"en": "Suppress 32nd Successive Laser Slams",
+"ko": "32분 연속 직각 LASER 삽입 방지"
+},
+{
+"ctx": "MainWindow",
+"en": "Suppress Narrow Laser Slams",
+"ko": "폭이 좁은 직각 LASER 삽입 방지"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play",
+"ko": "테스트 플레이"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (&Auto) from Cursor",
+"ko": "커서 위치에서 테스트 플레이(오토)(&A)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (A&uto)",
+"ko": "테스트 플레이(오토)(&U)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (Auto) from Cursor with Easy Gauge",
+"ko": "커서 위치에서 EASY 게이지로 테스트 플레이(오토)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (Auto) from Cursor with Hard Gauge",
+"ko": "커서 위치에서 HARD 게이지로 테스트 플레이(오토)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (Auto) with Easy Gauge",
+"ko": "EASY 게이지로 테스트 플레이(오토)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play (Auto) with Hard Gauge",
+"ko": "HARD 게이지로 테스트 플레이(오토)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play from &Cursor",
+"ko": "커서 위치에서 테스트 플레이(&C)"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play from Cursor with Easy Gauge",
+"ko": "커서 위치에서 EASY 게이지로 테스트 플레이"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play from Cursor with Hard Gauge",
+"ko": "커서 위치에서 HARD 게이지로 테스트 플레이"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play with Easy Gauge",
+"ko": "EASY 게이지로 테스트 플레이"
+},
+{
+"ctx": "MainWindow",
+"en": "Test Play with Hard Gauge",
+"ko": "HARD 게이지로 테스트 플레이"
+},
+{
+"ctx": "MainWindow",
+"en": "The content has been modified.\nDo you want to save with a new file name?",
+"ko": "내용이 변경되었습니다.\n다른 이름으로 저장하시겠습니까?"
+},
+{
+"ctx": "MainWindow",
+"en": "The current file is in KSH format (legacy format).\nWould you like to overwrite it in KSH format, or save as a new file in KSON format?",
+"ko": "현재 파일은 KSH 형식(레거시 형식)입니다.\nKSH 형식으로 덮어쓰거나, KSON 형식의 새 파일로 저장할 수 있습니다. 어떻게 하시겠습니까?"
+},
+{
+"ctx": "MainWindow",
+"en": "The following effects are not defined in this chart, so they have been replaced with no effect:\n\n%1",
+"ko": "다음 오디오 이펙트는 이 채보에 정의되어 있지 않아 이펙트 없음으로 대체했습니다:\n\n%1"
+},
+{
+"ctx": "MainWindow",
+"en": "The following warnings were generated while saving the chart file.\n%1 warning(s):",
+"ko": "채보 파일 저장 중 다음 경고가 발생했습니다.\n경고 %1개:"
+},
+{
+"ctx": "MainWindow",
+"en": "Toggle %1 Note",
+"ko": "%1 노트 삽입/삭제"
+},
+{
+"ctx": "MainWindow",
+"en": "Toggle %1 Note Selection",
+"ko": "%1 노트 선택/선택 해제"
+},
+{
+"ctx": "MainWindow",
+"en": "Toggle Column Spacing Between Narrow and Medium",
+"ko": "열 간격을 좁게/보통으로 전환"
+},
+{
+"ctx": "MainWindow",
+"en": "Toggle Column Spacing Between Wide and Medium",
+"ko": "열 간격을 넓게/보통으로 전환"
+},
+{
+"ctx": "MainWindow",
+"en": "Toggle Flan/Ga16",
+"ko": "Flan/Ga16 전환"
+},
+{
+"ctx": "MainWindow",
+"en": "Tool",
+"ko": "도구"
+},
+{
+"ctx": "MainWindow",
+"en": "Tool Palette",
+"ko": "도구 팔레트"
+},
+{
+"ctx": "MainWindow",
+"en": "Undo",
+"ko": "실행 취소"
+},
+{
+"ctx": "MainWindow",
+"en": "View",
+"ko": "보기"
+},
+{
+"ctx": "MainWindow",
+"en": "Volume (%):",
+"ko": "볼륨 (%):"
+},
+{
+"ctx": "MainWindow",
+"en": "WAV Files (*.wav)",
+"ko": "WAV 파일 (*.wav)"
+},
+{
+"ctx": "MainWindow",
+"en": "Warning",
+"ko": "경고"
+},
+{
+"ctx": "MainWindow",
+"en": "Wide LASERs Start from Default Position",
+"ko": "레인 이탈 LASER 삽입 시 시작 지점을 표준 위치로 지정"
+},
+{
+"ctx": "MainWindow",
+"en": "Zoom &In",
+"ko": "확대(&I)"
+},
+{
+"ctx": "MainWindow",
+"en": "Zoom &Out",
+"ko": "축소(&O)"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": " fps",
+"ko": " fps"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "%1 Hz",
+"ko": "%1 Hz"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Assist Tick",
+"ko": "ASSIST TICK"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Audio Quality:",
+"ko": "음질:"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Estimated File Size: %1 MB",
+"ko": "예상 파일 크기: 약 %1 MB"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Frame Rate:",
+"ko": "프레임 레이트:"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Hi-Speed:",
+"ko": "하이스피드:"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Include Audio",
+"ko": "오디오 포함"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Include Perfect Display and Fade Out",
+"ko": "PERFECT 표시와 페이드 아웃 포함"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Include Play Preparation Screen",
+"ko": "플레이 전 화면 포함"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Legacy f/fp audio sources will be ignored during rendering.",
+"ko": "레거시 f/fp 오디오 소스는 렌더링 중 무시됩니다."
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "OK",
+"ko": "확인"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Render Auto Play Movie",
+"ko": "오토플레이 동영상으로 렌더링"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Reset to Defaults",
+"ko": "기본값으로 초기화"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Sample Rate:",
+"ko": "샘플 레이트:"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Size:",
+"ko": "크기:"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "The background movie will not be included in the rendered video.",
+"ko": "배경 동영상은 렌더링된 영상에 포함되지 않습니다."
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Video",
+"ko": "동영상"
+},
+{
+"ctx": "MovieRenderDialog",
+"en": "Video Quality:",
+"ko": "화질:"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Eraser",
+"ko": "지우개"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Measure %1",
+"ko": "%1마디째"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Pencil",
+"ko": "연필"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Quantize",
+"ko": "퀀타이즈"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Select",
+"ko": "선택"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Target",
+"ko": "대상"
+},
+{
+"ctx": "OverlayStatusBar",
+"en": "Tool",
+"ko": "도구"
+},
+{
+"ctx": "PercentInputDialog",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "%1 fps",
+"ko": "%1 fps"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "(Restart required)",
+"ko": "(재시작 필요)"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Allow scripts to run external commands",
+"ko": "스크립트에 의한 외부 명령 실행 허용"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Alt + Wheel:",
+"ko": "Alt + 휠:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Assign",
+"ko": "할당"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Audio",
+"ko": "오디오"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Audio Output",
+"ko": "오디오 출력"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Audio Output Method:",
+"ko": "오디오 출력 방식:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Auto (Default)",
+"ko": "자동 (기본값)"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Browse...",
+"ko": "찾아보기..."
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Chip notes",
+"ko": "칩 노트"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Clear Allowed Commands",
+"ko": "허용을 기억한 명령 지우기"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Clear Recent Files List",
+"ko": "최근 파일 목록 지우기"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Cleared all allowed commands.",
+"ko": "허용을 기억한 명령을 모두 지웠습니다."
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Cmd + Wheel:",
+"ko": "Cmd + 휠:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Command",
+"ko": "명령"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Ctrl + Wheel:",
+"ko": "Ctrl + 휠:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Default (WASAPI preferred)",
+"ko": "기본값 (WASAPI 우선)"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "DirectSound",
+"ko": "DirectSound"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Display",
+"ko": "표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Edit",
+"ko": "편집"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Event Display",
+"ko": "이벤트 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Executable Files (*.exe);;All Files (*)",
+"ko": "실행 파일 (*.exe);;모든 파일 (*)"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "External Commands",
+"ko": "외부 명령"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Frame Rate:",
+"ko": "프레임 레이트:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Game Executable",
+"ko": "게임 실행 파일"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "General",
+"ko": "일반"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Horizontal Zoom",
+"ko": "가로 방향 줌"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "If enabled, running a malicious script may put your computer at risk.\n\nEnable?",
+"ko": "활성화하면 악성 스크립트를 실행했을 때 PC가 위험에 노출될 수 있습니다.\n\n활성화하시겠습니까?"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Insertion Preview Display and Opacity",
+"ko": "삽입 미리보기 표시 및 불투명도"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Key 1",
+"ko": "키 1"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Key 1:",
+"ko": "키 1:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Key 2",
+"ko": "키 2"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Key 2:",
+"ko": "키 2:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Keyboard Shortcuts",
+"ko": "단축키"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Language",
+"ko": "표시 언어"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Lasers",
+"ko": "LASER 노트"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Long notes",
+"ko": "롱 노트"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Maximum number of files to remember:",
+"ko": "기억할 최대 개수:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Mouse Wheel",
+"ko": "마우스 휠"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Opacity:",
+"ko": "불투명도:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Option + Wheel:",
+"ko": "Option + 휠:"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Others",
+"ko": "기타"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Path to K-Shoot MANIA executable...",
+"ko": "K-Shoot MANIA 실행 파일 경로..."
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Position",
+"ko": "위치"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Preferences",
+"ko": "환경설정"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Preview",
+"ko": "미리보기"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Preview HUD",
+"ko": "미리보기 HUD"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Recent Files",
+"ko": "최근 파일"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember \"Cancel 16th Segment After Laser Slam\"",
+"ko": "\"직각 LASER 직후의 16분 세그먼트 삽입 방지\" 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember \"Laser Placement\"",
+"ko": "\"LASER 오브젝트 배치\" 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember \"Suppress 32nd Successive Laser Slams\"",
+"ko": "\"32분 연속 직각 LASER 삽입 방지\" 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember \"Suppress Narrow Laser Slams\"",
+"ko": "\"폭이 좁은 직각 LASER 삽입 방지\" 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember \"Wide LASERs Start from Default Position\"",
+"ko": "\"레인 이탈 LASER 삽입 시 시작 지점을 표준 위치로 지정\" 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember Settings for Next Launch",
+"ko": "다음 실행 시에도 설정 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remember recently opened files",
+"ko": "최근에 연 파일 기억"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Remove",
+"ko": "해제"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Reset All to Default",
+"ko": "모두 기본값으로 되돌리기"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Reset all shortcuts to their default assignments?",
+"ko": "모든 단축키를 기본 설정으로 되돌리시겠습니까?"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Reset to Default",
+"ko": "기본값으로 되돌리기"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Script",
+"ko": "스크립트"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Script External Command",
+"ko": "스크립트 외부 명령 실행"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Search commands...",
+"ko": "명령 검색..."
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Select K-Shoot MANIA",
+"ko": "K-Shoot MANIA 선택"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Shortcut Conflict",
+"ko": "단축키 충돌"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Show current target events at the bottom for same-position events",
+"ko": "같은 위치의 이벤트에서 현재 대상 이벤트를 아래쪽에 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Show gauge",
+"ko": "게이지 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Show laser alerts",
+"ko": "LASER 예고 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Show score",
+"ko": "점수 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Show song info",
+"ko": "곡 정보 표시"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Spins",
+"ko": "회전 이펙트"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Stops",
+"ko": "화면 정지"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Target Switch",
+"ko": "대상 전환"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Test Play",
+"ko": "테스트 플레이"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "The shortcut \"%1\" is already used by \"%2\".\nAssigning it here will remove this key from \"%2\". Continue?",
+"ko": "\"%1\" 단축키는 이미 \"%2\"에서 사용 중입니다.\n계속하면 \"%2\"에서 이 키의 할당이 해제됩니다. 계속하시겠습니까?"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "The shortcut \"%1\" is used by the script \"%2\" and cannot be assigned.",
+"ko": "\"%1\" 단축키는 스크립트 \"%2\"에서 사용 중이므로 할당할 수 없습니다."
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Tool Switch",
+"ko": "도구 전환"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Trace",
+"ko": "트레이스"
+},
+{
+"ctx": "PreferencesDialog",
+"en": "Vertical Zoom",
+"ko": "세로 방향 줌"
+},
+{
+"ctx": "PropertiesSection",
+"en": "Multiple objects selected",
+"ko": "여러 오브젝트가 선택됨"
+},
+{
+"ctx": "PropertiesSection",
+"en": "No selection",
+"ko": "선택 없음"
+},
+{
+"ctx": "QObject",
+"en": "&Redo",
+"ko": "다시 실행(&R)"
+},
+{
+"ctx": "QObject",
+"en": "&Redo %1",
+"ko": "%1 다시 실행(&R)"
+},
+{
+"ctx": "QObject",
+"en": "&Undo",
+"ko": "실행 취소(&U)"
+},
+{
+"ctx": "QObject",
+"en": "&Undo %1",
+"ko": "%1 실행 취소(&U)"
+},
+{
+"ctx": "QObject",
+"en": "BIGGER",
+"ko": "크게"
+},
+{
+"ctx": "QObject",
+"en": "BIGGEST",
+"ko": "가장 크게"
+},
+{
+"ctx": "QObject",
+"en": "BPM",
+"ko": "BPM"
+},
+{
+"ctx": "QObject",
+"en": "BPM:",
+"ko": "BPM:"
+},
+{
+"ctx": "QObject",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "QObject",
+"en": "Center Split",
+"ko": "레인 중앙 분리"
+},
+{
+"ctx": "QObject",
+"en": "Close Tab",
+"ko": "탭 닫기"
+},
+{
+"ctx": "QObject",
+"en": "Comment",
+"ko": "주석"
+},
+{
+"ctx": "QObject",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "QObject",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "QObject",
+"en": "Delete Range",
+"ko": "범위 삭제"
+},
+{
+"ctx": "QObject",
+"en": "Detach Group",
+"ko": "그룹 분리"
+},
+{
+"ctx": "QObject",
+"en": "Do not ask again for this command",
+"ko": "이 명령은 다음부터 확인하지 않음"
+},
+{
+"ctx": "QObject",
+"en": "Do not ask again for this folder",
+"ko": "이 폴더 삭제 중에는 확인하지 않음"
+},
+{
+"ctx": "QObject",
+"en": "Executable Files (*.exe);;All Files (*)",
+"ko": "실행 파일 (*.exe);;모든 파일 (*)"
+},
+{
+"ctx": "QObject",
+"en": "Failed to load script functions.",
+"ko": "스크립트 함수를 불러오지 못했습니다."
+},
+{
+"ctx": "QObject",
+"en": "Failed to load script functions: %1",
+"ko": "스크립트 함수를 불러오지 못했습니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Failed to open script file: %1",
+"ko": "스크립트 파일을 열지 못했습니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Failed to parse chart JSON: %1",
+"ko": "채보 JSON 파싱에 실패했습니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Failed to parse result chart data.",
+"ko": "결과 채보 데이터 파싱에 실패했습니다."
+},
+{
+"ctx": "QObject",
+"en": "Failed to register Script namespace: %1",
+"ko": "Script 네임스페이스 등록에 실패했습니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Fractional parts of %1 will be rounded.",
+"ko": "%1의 소수부는 반올림됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Insert Blank",
+"ko": "공백 삽입"
+},
+{
+"ctx": "QObject",
+"en": "Invalid Denominator",
+"ko": "잘못된 분모"
+},
+{
+"ctx": "QObject",
+"en": "Invalid cursor pulse value: %1",
+"ko": "잘못된 커서 위치 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid cursor range end value: %1",
+"ko": "잘못된 커서 범위 끝 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid cursor range start value: %1",
+"ko": "잘못된 커서 범위 시작 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid editTarget value: %1",
+"ko": "잘못된 editTarget 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid editTool value: %1",
+"ko": "잘못된 editTool 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid laserXSnapMode value: %1",
+"ko": "잘못된 laserXSnapMode 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid quantizeDiv value: %1",
+"ko": "잘못된 quantizeDiv 값입니다: %1"
+},
+{
+"ctx": "QObject",
+"en": "Invalid selection value: expected object.",
+"ko": "잘못된 selection 값입니다: 오브젝트여야 합니다."
+},
+{
+"ctx": "QObject",
+"en": "Invalid selection.%1 value: expected array.",
+"ko": "잘못된 selection.%1 값입니다: 배열이어야 합니다."
+},
+{
+"ctx": "QObject",
+"en": "Invalid selection.%1[%2] id: element not found.",
+"ko": "잘못된 selection.%1[%2] ID입니다: 요소를 찾을 수 없습니다."
+},
+{
+"ctx": "QObject",
+"en": "Invalid selection.%1[%2] value: expected id.",
+"ko": "잘못된 selection.%1[%2] 값입니다: ID여야 합니다."
+},
+{
+"ctx": "QObject",
+"en": "KEEP (BIGGER)",
+"ko": "유지 (크게)"
+},
+{
+"ctx": "QObject",
+"en": "KEEP (BIGGEST)",
+"ko": "유지 (가장 크게)"
+},
+{
+"ctx": "QObject",
+"en": "KEEP (NORMAL)",
+"ko": "유지 (일반)"
+},
+{
+"ctx": "QObject",
+"en": "Laser positions will be rounded to the KSH resolution.",
+"ko": "LASER 위치가 KSH 형식의 해상도에 맞춰 반올림됩니다."
+},
+{
+"ctx": "QObject",
+"en": "List All Tabs",
+"ko": "모든 탭 표시"
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: %3 %4 note param overrides will be lost.",
+"ko": "%1마디째 %2: %3의 %4 노트 개별 파라미터 덮어쓰기가 손실됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: %3 %4 will be restricted to the range %5 to %6.",
+"ko": "%1마디째 %2: %3의 %4은(는) %5〜%6 범위로 보정됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: %3 laser sections overlap.",
+"ko": "%1마디째 %2: %3의 LASER 구간이 겹쳐 있습니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: BPM value %3 will be restricted to %4 or below.",
+"ko": "%1마디째 %2: BPM 값 %3은 %4 이하로 보정됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: Center split %3 will be restricted to the range %4 to %5.",
+"ko": "%1마디째 %2: 레인 중앙 분리의 %3은 %4〜%5 범위로 보정됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: Manual tilt %3 will be restricted to the range %4 to %5.",
+"ko": "%1마디째 %2: 레인 기울기의 %3은 %4〜%5 범위로 보정됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Measure %1 %2: Rotation angle %3 will be restricted to the range %4 to %5.",
+"ko": "%1마디째 %2: 시점 변경 회전 각도의 %3은 %4〜%5 범위로 보정됩니다."
+},
+{
+"ctx": "QObject",
+"en": "Minimize",
+"ko": "최소화"
+},
+{
+"ctx": "QObject",
+"en": "NORMAL",
+"ko": "일반"
+},
+{
+"ctx": "QObject",
+"en": "Opened file '%1' has %2 warning(s):",
+"ko": "파일 '%1'을 열 때 경고가 %2개 있습니다:"
+},
+{
+"ctx": "QObject",
+"en": "Rotation Deg",
+"ko": "회전 각도"
+},
+{
+"ctx": "QObject",
+"en": "Run Script: %1",
+"ko": "스크립트 실행: %1"
+},
+{
+"ctx": "QObject",
+"en": "Running external command... (%1 seconds elapsed)\n%2",
+"ko": "외부 명령 실행 중...(%1초 경과)\n%2"
+},
+{
+"ctx": "QObject",
+"en": "Save",
+"ko": "저장"
+},
+{
+"ctx": "QObject",
+"en": "Saving in KSH format (legacy format) may cause some data to be lost.\n%1 warning(s):",
+"ko": "KSH 형식(레거시 형식)으로 저장하면 일부 데이터가 손실될 수 있습니다.\n경고 %1개:"
+},
+{
+"ctx": "QObject",
+"en": "Script External Command",
+"ko": "스크립트 외부 명령 실행"
+},
+{
+"ctx": "QObject",
+"en": "Script File Access",
+"ko": "스크립트 파일 접근"
+},
+{
+"ctx": "QObject",
+"en": "Script does not define an 'execute' function.",
+"ko": "스크립트에 'execute' 함수가 정의되어 있지 않습니다."
+},
+{
+"ctx": "QObject",
+"en": "Script error (line %1): %2",
+"ko": "스크립트 오류 (%1행): %2"
+},
+{
+"ctx": "QObject",
+"en": "Script runtime error (line %1): %2",
+"ko": "스크립트 런타임 오류 (%1행): %2"
+},
+{
+"ctx": "QObject",
+"en": "Scroll Speed",
+"ko": "채보 속도"
+},
+{
+"ctx": "QObject",
+"en": "Select K-Shoot MANIA",
+"ko": "K-Shoot MANIA 선택"
+},
+{
+"ctx": "QObject",
+"en": "Speed (%)(after):",
+"ko": "속도 (%)(변경 후):"
+},
+{
+"ctx": "QObject",
+"en": "Speed (%):",
+"ko": "속도 (%):"
+},
+{
+"ctx": "QObject",
+"en": "The denominator must be a divisor of %1.\nValid values: 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 24, 30, 32, ...",
+"ko": "분모는 %1의 약수여야 합니다.\n사용 가능한 값: 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 24, 30, 32, ..."
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to create the following folder:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 폴더를 만들려고 합니다.\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to delete the following file:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 파일을 삭제하려고 합니다.\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to delete the following folder and all of its contents:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 폴더와 그 안의 모든 내용을 삭제하려고 합니다.\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to open the following path:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 경로를 열려고 합니다:\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to read the following file:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 파일을 읽으려고 합니다:\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to run the following external command:\n\n%1\n\nAllow execution only if the script is from a trusted source.\n\nAllow?",
+"ko": "스크립트가 다음 외부 명령을 실행하려고 합니다.\n\n%1\n\n배포처를 신뢰할 수 있는 경우에만 실행을 허용해 주세요.\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script is trying to write to the following file:\n\n%1\n\nAllow?",
+"ko": "스크립트가 다음 파일에 쓰려고 합니다:\n\n%1\n\n허용하시겠습니까?"
+},
+{
+"ctx": "QObject",
+"en": "The script tried to run an external command. For safety, running external commands is disabled by default.\n\nTo use this script, enable \"Allow scripts to run external commands\" on the Script page in \"K-Shoot Editor > Settings\", then run the script again.",
+"ko": "스크립트가 외부 명령을 실행하려고 했습니다. 안전을 위해 외부 명령 실행은 초기 설정에서 비활성화되어 있습니다.\n\n사용하려면 \"K-Shoot Editor＞설정\"의 \"스크립트\" 페이지에서 \"스크립트에 의한 외부 명령 실행 허용\"을 활성화한 후 스크립트를 다시 실행해 주세요."
+},
+{
+"ctx": "QObject",
+"en": "The script tried to run an external command. For safety, running external commands is disabled by default.\n\nTo use this script, enable \"Allow scripts to run external commands\" on the Script page in \"Tool > Preferences\", then run the script again.",
+"ko": "스크립트가 외부 명령을 실행하려고 했습니다. 안전을 위해 외부 명령 실행은 초기 설정에서 비활성화되어 있습니다.\n\n사용하려면 \"도구＞환경설정\"의 \"스크립트\" 페이지에서 \"스크립트에 의한 외부 명령 실행 허용\"을 활성화한 후 스크립트를 다시 실행해 주세요."
+},
+{
+"ctx": "QObject",
+"en": "ZERO",
+"ko": "0"
+},
+{
+"ctx": "QObject",
+"en": "Zoom Bottom",
+"ko": "레인 확대(하단)"
+},
+{
+"ctx": "QObject",
+"en": "Zoom Side",
+"ko": "레인 좌우 이동"
+},
+{
+"ctx": "QObject",
+"en": "Zoom Top",
+"ko": "레인 확대(상단)"
+},
+{
+"ctx": "QObject",
+"en": "final value",
+"ko": "변경 후 값"
+},
+{
+"ctx": "QObject",
+"en": "highway bottom zoom",
+"ko": "레인 하단 확대"
+},
+{
+"ctx": "QObject",
+"en": "highway horizontal shift",
+"ko": "레인 좌우 이동"
+},
+{
+"ctx": "QObject",
+"en": "highway top zoom",
+"ko": "레인 상단 확대"
+},
+{
+"ctx": "QObject",
+"en": "value",
+"ko": "값"
+},
+{
+"ctx": "RenderProgressDialog",
+"en": "Cancel",
+"ko": "취소"
+},
+{
+"ctx": "ScriptRenderApi",
+"en": "Render Auto Play Movie",
+"ko": "오토플레이 동영상으로 렌더링"
+},
+{
+"ctx": "ScriptRenderApi",
+"en": "Render to Audio File",
+"ko": "오디오 파일로 렌더링"
+},
+{
+"ctx": "ScriptRenderApi",
+"en": "Rendering Audio File...",
+"ko": "오디오 파일 렌더링 중..."
+},
+{
+"ctx": "ScriptRenderApi",
+"en": "Rendering Auto Play Movie...",
+"ko": "오토플레이 동영상 렌더링 중..."
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Assign",
+"ko": "할당"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Author: %1",
+"ko": "작성자: %1"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Key",
+"ko": "키"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Key:",
+"ko": "키:"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Remove",
+"ko": "제거"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Script",
+"ko": "스크립트"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Script Shortcut Key Settings",
+"ko": "스크립트 단축키 설정"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Search scripts...",
+"ko": "스크립트 검색..."
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Shortcut Conflict",
+"ko": "단축키 충돌"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "The shortcut \"%1\" is already assigned to \"%2\".",
+"ko": "단축키 \"%1\"은(는) 이미 \"%2\"에 할당되어 있습니다."
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "The shortcut \"%1\" is already used by \"%2\".\nAssigning it here will override the existing shortcut. Continue?",
+"ko": "단축키 \"%1\"은(는) 이미 \"%2\"에서 사용 중입니다.\n여기에 할당하면 기존 단축키를 덮어씁니다. 계속하시겠습니까?"
+},
+{
+"ctx": "ScriptShortcutDialog",
+"en": "Version: %1",
+"ko": "버전: %1"
+},
+{
+"ctx": "ScrollSpeedInspector",
+"en": "Speed (%)(after):",
+"ko": "속도 (%)(변경 후):"
+},
+{
+"ctx": "ScrollSpeedInspector",
+"en": "Speed (%):",
+"ko": "속도 (%):"
+},
+{
+"ctx": "ScrollSpeedInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Audio Effects",
+"ko": "오디오 이펙트"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "BT/FX Notes",
+"ko": "BT/FX 노트"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Center Split",
+"ko": "레인 중앙 분리"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Comment",
+"ko": "주석"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Deselect All",
+"ko": "모두 선택 해제"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "FX Audio Effect Param Change",
+"ko": "FX 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Graph/Camera",
+"ko": "그래프/카메라"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser",
+"ko": "LASER"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Audio Effect Gain",
+"ko": "LASER 오디오 이펙트 강도"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Audio Effect Param Change",
+"ko": "LASER 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Audio Effect Type",
+"ko": "LASER 오디오 이펙트 종류"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Slam",
+"ko": "직각 LASER"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Slam Sound",
+"ko": "직각음 종류"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Laser Slam Volume",
+"ko": "직각음 볼륨"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Notes/Laser",
+"ko": "노트/LASER"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Others",
+"ko": "기타"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Rotation Degrees",
+"ko": "회전 각도"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Scroll Speed",
+"ko": "채보 속도"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Select All",
+"ko": "모두 선택"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Select All by Type",
+"ko": "종류별 모두 선택"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Spin",
+"ko": "회전 이펙트"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Spin (Spin/Half Spin/Swing)",
+"ko": "회전 이펙트 (회전/반회전/용수철 이펙트)"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Stop",
+"ko": "화면 정지"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Tilt",
+"ko": "기울기 이펙트"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Zoom Bottom",
+"ko": "레인 확대(하단)"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Zoom Side",
+"ko": "레인 좌우 이동"
+},
+{
+"ctx": "SelectAllDialog",
+"en": "Zoom Top",
+"ko": "레인 확대(상단)"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Decay:",
+"ko": "진동 감쇠:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Direction:",
+"ko": "방향:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Half Spin",
+"ko": "반회전"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Left",
+"ko": "왼쪽"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Length:",
+"ko": "길이:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Repeat:",
+"ko": "진동 횟수:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Right",
+"ko": "오른쪽"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Scale:",
+"ko": "진동 폭:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Spin",
+"ko": "회전 이펙트"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Swing",
+"ko": "용수철 이펙트"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "SpinEventInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "StopEventInspector",
+"en": "Duration:",
+"ko": "지속 시간:"
+},
+{
+"ctx": "StopEventInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "ThirdPartyLicensesDialog",
+"en": "Third-Party Licenses",
+"ko": "서드파티 라이선스"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Auto",
+"ko": "자동"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Immediate change",
+"ko": "즉시 변경"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Manual",
+"ko": "수동"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Use curve",
+"ko": "커브 사용"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Value (%):",
+"ko": "값 (%):"
+},
+{
+"ctx": "TiltEventInspector",
+"en": "Y:",
+"ko": "Y:"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "100%: left laser at right edge\n-100%: right laser at left edge",
+"ko": "100%: 왼쪽 LASER가 오른쪽 끝에 있을 때의 기울기\n-100%: 오른쪽 LASER가 왼쪽 끝에 있을 때의 기울기"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Auto tilt",
+"ko": "자동 기울기"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "BIGGER",
+"ko": "크게"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "BIGGEST",
+"ko": "가장 크게"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Curve a (%):",
+"ko": "커브 a (%):"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Curve b (%):",
+"ko": "커브 b (%):"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Immediate change",
+"ko": "즉시 변경"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "KEEP (BIGGER)",
+"ko": "유지 (크게)"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "KEEP (BIGGEST)",
+"ko": "유지 (가장 크게)"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "KEEP (NORMAL)",
+"ko": "유지 (일반)"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Manual",
+"ko": "수동"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Manual tilt",
+"ko": "수동 기울기"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "NORMAL",
+"ko": "일반"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Tilt",
+"ko": "기울기 이펙트"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Type:",
+"ko": "종류:"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Use curve",
+"ko": "커브 사용"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Value (after):",
+"ko": "값 (변경 후):"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "Value:",
+"ko": "값:"
+},
+{
+"ctx": "TiltValueDialog",
+"en": "ZERO",
+"ko": "0"
+},
+{
+"ctx": "TimeSigInputDialog",
+"en": "Denominator (d):",
+"ko": "분모 (d):"
+},
+{
+"ctx": "TimeSigInputDialog",
+"en": "Numerator (n):",
+"ko": "분자 (n):"
+},
+{
+"ctx": "TimeSigInputDialog",
+"en": "Time Signature",
+"ko": "박자"
+},
+{
+"ctx": "ToolPalette",
+"en": "Chip BT Note",
+"ko": "칩 BT 노트"
+},
+{
+"ctx": "ToolPalette",
+"en": "Chip FX Note",
+"ko": "칩 FX 노트"
+},
+{
+"ctx": "ToolPalette",
+"en": "Comment",
+"ko": "주석"
+},
+{
+"ctx": "ToolPalette",
+"en": "Eraser",
+"ko": "지우개"
+},
+{
+"ctx": "ToolPalette",
+"en": "FX Audio Effect Param Change",
+"ko": "FX 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "ToolPalette",
+"en": "Highway Bottom Zoom (zoom_bottom)",
+"ko": "레인 하단 확대(zoom_bottom)"
+},
+{
+"ctx": "ToolPalette",
+"en": "Highway Center Split",
+"ko": "레인 중앙 분리(center_split)"
+},
+{
+"ctx": "ToolPalette",
+"en": "Highway Horizontal Shift (zoom_side)",
+"ko": "레인 좌우 이동(zoom_side)"
+},
+{
+"ctx": "ToolPalette",
+"en": "Highway Rotation Degrees",
+"ko": "레인 회전 각도"
+},
+{
+"ctx": "ToolPalette",
+"en": "Highway Top Zoom (zoom_top)",
+"ko": "레인 상단 확대(zoom_top)"
+},
+{
+"ctx": "ToolPalette",
+"en": "Laser Audio Effect Gain",
+"ko": "LASER 오디오 이펙트 강도"
+},
+{
+"ctx": "ToolPalette",
+"en": "Laser Audio Effect Param Change",
+"ko": "LASER 오디오 이펙트 파라미터 변경"
+},
+{
+"ctx": "ToolPalette",
+"en": "Laser Effect",
+"ko": "LASER 오디오 이펙트 종류"
+},
+{
+"ctx": "ToolPalette",
+"en": "Laser L",
+"ko": "왼쪽(파랑) LASER"
+},
+{
+"ctx": "ToolPalette",
+"en": "Laser R",
+"ko": "오른쪽(빨강) LASER"
+},
+{
+"ctx": "ToolPalette",
+"en": "Long BT Note",
+"ko": "롱 BT 노트"
+},
+{
+"ctx": "ToolPalette",
+"en": "Long FX Note",
+"ko": "롱 FX 노트"
+},
+{
+"ctx": "ToolPalette",
+"en": "Pencil",
+"ko": "연필"
+},
+{
+"ctx": "ToolPalette",
+"en": "Position / BPM",
+"ko": "위치 / BPM"
+},
+{
+"ctx": "ToolPalette",
+"en": "Scroll Speed",
+"ko": "채보 속도"
+},
+{
+"ctx": "ToolPalette",
+"en": "Select",
+"ko": "선택"
+},
+{
+"ctx": "ToolPalette",
+"en": "Slam Sound",
+"ko": "직각음 종류"
+},
+{
+"ctx": "ToolPalette",
+"en": "Slam Volume",
+"ko": "직각음 볼륨"
+},
+{
+"ctx": "ToolPalette",
+"en": "Spin",
+"ko": "회전 이펙트"
+},
+{
+"ctx": "ToolPalette",
+"en": "Stop",
+"ko": "화면 정지"
+},
+{
+"ctx": "ToolPalette",
+"en": "Tilt",
+"ko": "기울기 이펙트"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Bottom",
+"ko": "아래"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Close",
+"ko": "닫기"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Detach",
+"ko": "분리"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Left",
+"ko": "왼쪽"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Pin To...",
+"ko": "고정 위치..."
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Right",
+"ko": "오른쪽"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Top",
+"ko": "위"
+},
+{
+"ctx": "ads::CAutoHideTab",
+"en": "Unpin (Dock)",
+"ko": "고정 해제 (도킹)"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Bottom",
+"ko": "아래"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Close",
+"ko": "닫기"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Close Active Tab",
+"ko": "활성 탭 닫기"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Close Group",
+"ko": "그룹 닫기"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Close Other Groups",
+"ko": "다른 그룹 닫기"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Detach",
+"ko": "분리"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Detach Group",
+"ko": "그룹 분리"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Left",
+"ko": "왼쪽"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Minimize",
+"ko": "최소화"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Pin Active Tab (Press Ctrl to Pin Group)",
+"ko": "활성 탭 고정 (Ctrl 키를 누르면 그룹 고정)"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Pin Group",
+"ko": "그룹 고정"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Pin Group To...",
+"ko": "그룹 고정 위치..."
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Right",
+"ko": "오른쪽"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Top",
+"ko": "위"
+},
+{
+"ctx": "ads::CDockAreaTitleBar",
+"en": "Unpin (Dock)",
+"ko": "고정 해제 (도킹)"
+},
+{
+"ctx": "ads::CDockManager",
+"en": "Show View",
+"ko": "뷰 표시"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Bottom",
+"ko": "아래"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Close",
+"ko": "닫기"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Close Others",
+"ko": "다른 탭 닫기"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Detach",
+"ko": "분리"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Left",
+"ko": "왼쪽"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Pin",
+"ko": "고정"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Pin To...",
+"ko": "고정 위치..."
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Right",
+"ko": "오른쪽"
+},
+{
+"ctx": "ads::CDockWidgetTab",
+"en": "Top",
+"ko": "위"
+}
+]
