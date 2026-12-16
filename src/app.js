@@ -548,6 +548,25 @@ function paint() {
     ctx.fillRect(left + laneW * 2 + 1, 0, laneW * 2 - 1, H);
   }
 
+  // K-Shoot Editor order: long notes first, then the grid and lane lines added on top of them
+  // (a lane line across a long FX note shows as line + note colour), then LASERs added, then chips.
+  const longs = (kind, i, n) => {
+    const y0 = pulseToY(n.y);
+    const y1 = pulseToY(n.y + n.l);
+    if (y0 < -20 || y1 > H + 20) return;
+    if (kind === "fx") {
+      // the effect can change inside a long note: each part takes the colour of the effect set at its start
+      for (const [a, b, row] of fxLongParts(i, n)) {
+        const ya = pulseToY(a);
+        const yb = pulseToY(b);
+        stretch(["lnote", 0, row, 19, 1], left + i * laneW * 2 + 1, yb, laneW * 2 - 1, ya - yb);
+      }
+    }
+    else stretch(SKIN.btLong, left + i * laneW + 3, y1, laneW - 5, y0 - y1);
+  };
+  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
+  ctx.globalCompositeOperation = "lighter";
+
   // grid
   const step = MEASURE / view.grid;
   ctx.font = "11px system-ui";
@@ -577,6 +596,7 @@ function paint() {
   // lane separators
   ctx.fillStyle = "#6b6b6b";
   for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, 1, H);
+  ctx.globalCompositeOperation = "source-over";
   // chart end
   const yEnd = pulseToY(end);
   if (yEnd > 0) {
@@ -587,20 +607,12 @@ function paint() {
   // draw order as in K-Shoot Editor: long notes, then LASERs (see-through), then chips on top,
   // so a LASER is never hidden by a long note and a chip is never hidden by a LASER
   const CHIP = 7;
-  const longs = (kind, i, n) => {
-    const y0 = pulseToY(n.y);
-    const y1 = pulseToY(n.y + n.l);
-    if (y0 < -20 || y1 > H + 20) return;
-    if (kind === "fx") stretch(SKIN.fxLong, left + i * laneW * 2 + 1, y1, laneW * 2 - 1, y0 - y1);
-    else stretch(SKIN.btLong, left + i * laneW + 3, y1, laneW - 5, y0 - y1);
-  };
   const chips = (kind, i, n) => {
     const y0 = pulseToY(n.y);
     if (y0 < -20 || y0 > H + 20) return;
     if (kind === "fx") sprite(SKIN.fxChip, left + i * laneW * 2 + 1, y0 - CHIP / 2, laneW * 2 - 1, CHIP);
     else sprite(SKIN.btChip, left + i * laneW + 3, y0 - CHIP / 2 + 1, laneW - 5, CHIP - 2);
   };
-  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
   paintLasers();
   for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
 
@@ -2159,6 +2171,27 @@ function tapAe(x, y) {
   for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
   markCam("ae_laser");
   commit(before);
+}
+// Row of imgs/editor/lnote.gif for a long FX note, by its audio effect type (K-Shoot Editor colours):
+// 0 none (orange), then retrigger, gate, flanger, pitch_shift, bitcrusher, phaser, wobble, tapestop, echo,
+// sidechain, switch_audio — two rows each (the second is the selected look).
+const FX_TYPE_ROW = {
+  retrigger: 2, gate: 4, flanger: 6, pitch_shift: 8, bitcrusher: 10, phaser: 12,
+  wobble: 14, tapestop: 16, echo: 18, sidechain: 20, switch_audio: 22,
+};
+function fxLongParts(lane, n) {
+  const marks = [];
+  for (const [name, lanes] of Object.entries(camGet("ae_fx", false) ?? {})) {
+    const def = (camGet("ae_fx_def", false) ?? []).find((d) => d[0] === name);
+    const row = FX_TYPE_ROW[def ? def[1]?.type : name] ?? 0;
+    for (const e of lanes?.[lane] ?? []) {
+      const y = Array.isArray(e) ? e[0] : e;
+      if (y >= n.y && y < n.y + n.l) marks.push([y, row]);
+    }
+  }
+  marks.sort((p, q) => p[0] - q[0]);
+  if (!marks.length || marks[0][0] > n.y) marks.unshift([n.y, 0]);
+  return marks.map(([y, row], k) => [y, k + 1 < marks.length ? marks[k + 1][0] : n.y + n.l, row]);
 }
 function paintAe(left, right, laneW) {
   if (view.tool !== "ae") return;
