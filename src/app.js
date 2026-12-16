@@ -1631,15 +1631,68 @@ $("loopBtn").onclick = () => toggleOpt("loopBtn", "loop");
 $("tickBtn").onclick = () => toggleOpt("tickBtn", "tick");
 // 오디오 지연 보정 (폰 전용, KSE에 없음): ms, kept on this device
 let audioDelay = Number(localStorage.getItem("kedit-audio-delay")) || 0;
+// 측정: 12 clicks at 120 BPM through the earphones; tap 탭 on each click you hear. The median of
+// (tap − click) after the first 4 clicks is the delay (it includes the screen's touch delay, which also
+// separates what you hear from what you see).
+const dlState = { clicks: [], taps: [], timer: 0 };
 $("delayBtn").onclick = () => {
-  const a = prompt("오디오 지연 (ms)", String(audioDelay));
-  if (a === null) return;
-  const v = Math.round(Number(a));
+  $("menu").classList.add("hidden");
+  $("dlValue").value = String(audioDelay);
+  $("dlTap").classList.add("hidden");
+  $("dlMeasure").disabled = false;
+  $("delaySheet").classList.remove("hidden");
+};
+$("dlMeasure").onclick = async () => {
+  stopPlay();
+  actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  await actx.resume?.();
+  const buf = await loadBuffer("skin/se/tick.wav");
+  if (!buf) return toast("측정");
+  const t0 = actx.currentTime + 1;
+  dlState.clicks = Array.from({ length: 12 }, (_, i) => t0 + i * 0.5);
+  dlState.taps = [];
+  for (const t of dlState.clicks) {
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    src.connect(actx.destination);
+    src.start(t);
+  }
+  $("dlMeasure").disabled = true;
+  $("dlTap").classList.remove("hidden");
+  clearTimeout(dlState.timer);
+  dlState.timer = setTimeout(() => {
+    $("dlTap").classList.add("hidden");
+    $("dlMeasure").disabled = false;
+    const diffs = dlState.taps
+      .map((tt) => {
+        // the click this tap answers: the last one played before it (a tap may come a little early)
+        const c = dlState.clicks.filter((x) => x <= tt + 0.1).at(-1) ?? dlState.clicks[0];
+        return { c, d: (tt - c) * 1000 };
+      })
+      .filter(({ c, d }) => c >= dlState.clicks[4] && d > -100 && d < 450)
+      .map(({ d }) => d)
+      .sort((a, b) => a - b);
+    if (diffs.length < 4) return toast("측정");
+    $("dlValue").value = String(Math.max(0, Math.round(diffs[Math.floor(diffs.length / 2)])));
+  }, (t0 - actx.currentTime + 12 * 0.5 + 0.6) * 1000);
+};
+$("dlTap").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  dlState.taps.push(actx.currentTime);
+});
+$("dlCancel").onclick = () => {
+  clearTimeout(dlState.timer);
+  $("delaySheet").classList.add("hidden");
+};
+$("dlOk").onclick = () => {
+  const v = Math.round(Number($("dlValue").value));
   if (!Number.isFinite(v) || v < 0 || v > 1000) return toast("0~1000");
   audioDelay = v;
   try {
     localStorage.setItem("kedit-audio-delay", String(v));
   } catch {}
+  clearTimeout(dlState.timer);
+  $("delaySheet").classList.add("hidden");
 };
 $("volBtn").onclick = () => {
   const a = prompt("재생 볼륨 (%)", String(Math.round(playOpt.vol * 100)));
