@@ -2105,6 +2105,7 @@ const CAM_PATH = {
   ae_laser: ["audio", "audio_effect", "laser", "pulse_event"],
   ae_fx_param: ["audio", "audio_effect", "fx", "param_change"],
   ae_laser_param: ["audio", "audio_effect", "laser", "param_change"],
+  ae_laser_gain: ["audio", "audio_effect", "laser", "legacy", "filter_gain"],
   ae_fx_def: ["audio", "audio_effect", "fx", "def"],
   ae_laser_def: ["audio", "audio_effect", "laser", "def"],
   slam_vol: ["audio", "key_sound", "laser", "vol"],
@@ -2131,7 +2132,7 @@ function camGet(key, create) {
 }
 function camText(key) {
   const v = camGet(key, true);
-  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se" || key.startsWith("ae_")) return JSON.stringify(v);
+  if (key === "spin" || key === "comment" || key === "slam_type" || key === "fx_se" || (key.startsWith("ae_") && key !== "ae_laser_gain")) return JSON.stringify(v);
   const num = (x) => (typeof x === "number" ? floatText(x) : Array.isArray(x) ? `[${x.map(num).join(",")}]` : JSON.stringify(x));
   return `[${v.map(([y, ...rest]) => `[${y}${rest.map((r) => `,${num(r)}`).join("")}]`).join(",")}]`;
 }
@@ -2469,6 +2470,28 @@ function tapAe(x, y) {
     commit(before);
     return;
   }
+  if (key === "ae_laser_gain") {
+    // LASER 오디오 이펙트 강도 (audio_effect.laser.legacy.filter_gain, 0-1 shown in %)
+    const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
+    const list = camGet(key, false) ?? [];
+    const hit = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+    const answer = prompt("강도 (%):", hit >= 0 ? String(Math.round(list[hit][1] * 100)) : "50");
+    if (answer === null) return;
+    const at = hit >= 0 ? list[hit][0] : py;
+    const arr = camGet(key, true);
+    if (hit >= 0) arr.splice(hit, 1);
+    if (answer.trim()) {
+      const v = Number(answer.replace(",", "."));
+      if (!(v >= 0 && v <= 100)) return restore(before), toast("강도 (%):");
+      const same = arr.findIndex(([sy]) => sy === at);
+      if (same >= 0) arr.splice(same, 1);
+      arr.push([at, v / 100]);
+      arr.sort((a, b) => a[0] - b[0]);
+    }
+    markCam(key);
+    commit(before);
+    return;
+  }
   if (key === "ae_fx") {
     const { left, laneW } = lanesBox();
     const col = Math.floor((x - left) / laneW);
@@ -2477,11 +2500,19 @@ function tapAe(x, y) {
     const p = yToPulse(y);
     const note = doc.notes.fx[lane].find((n) => n.l > 0 && p >= n.y - 6 / view.zoom && p <= n.y + n.l);
     if (!note) return toast("롱 FX 노트");
+    // the effect starts where you tap inside the long note (it can change part way); an existing one there is edited
     const ev = camGet("ae_fx", false) ?? {};
+    let at = Math.min(Math.max(snap(measureStarts(doc.obj, chartEnd()), p, view.grid), note.y), note.y + note.l - 1);
     let cur = null;
     for (const [name, lanes] of Object.entries(ev)) {
-      const i = (lanes?.[lane] ?? []).findIndex((e) => (Array.isArray(e) ? e[0] : e) === note.y);
-      if (i >= 0) cur = { name, i };
+      const i = (lanes?.[lane] ?? []).findIndex((e) => {
+        const ey = Array.isArray(e) ? e[0] : e;
+        return ey >= note.y && ey < note.y + note.l && Math.abs(ey - p) < 14 / view.zoom;
+      });
+      if (i >= 0) {
+        cur = { name, i };
+        at = Array.isArray(lanes[lane][i]) ? lanes[lane][i][0] : lanes[lane][i];
+      }
     }
     const answer = prompt(`FX 오디오 이펙트\n${aeNames("fx").join(", ")}`, cur?.name ?? "");
     if (answer === null) return;
@@ -2491,7 +2522,7 @@ function tapAe(x, y) {
     const name = answer.trim();
     if (name) {
       const lanes = (evs[name] ??= [[], []]);
-      lanes[lane].push(cur && cur.name === name ? keep : note.y);
+      lanes[lane].push(cur && cur.name === name ? keep : at);
       lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
     }
     for (const f of Object.keys(evs)) if (evs[f].every((l) => !l?.length)) delete evs[f];
@@ -2587,7 +2618,7 @@ function paintFxLabels(left, laneW) {
 }
 function paintAe(left, right, laneW) {
   if (view.tool !== "ae") return;
-  const AE_LAYER = { ae_fx: "longFx", ae_laser: "laserAe", ae_fx_param: "fxAeParam", ae_laser_param: "laserAeParam" };
+  const AE_LAYER = { ae_fx: "longFx", ae_laser: "laserAe", ae_fx_param: "fxAeParam", ae_laser_param: "laserAeParam", ae_laser_gain: "laserGain" };
   if (!shown(AE_LAYER[$("aeParam").value] ?? "laserAe")) return;
   ctx.font = "bold 10px system-ui";
   ctx.fillStyle = "#ffe08a";
