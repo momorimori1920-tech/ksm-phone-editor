@@ -354,7 +354,7 @@ button,
   grid-column: 1 / -1;
 }
 .sbar {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
 }
 .sbar button {
   font-size: 12px;
@@ -484,3 +484,44 @@ button,
   color: var(--muted);
   font-weight: 500;
 }
+
+/* quick buttons on the left edge of the chart */
+.qbar {
+  position: absolute;
+  left: 2px;
+  top: calc(var(--chart-top, 0px) + 6px);
+  max-height: calc(var(--chart-free, 400px) - 12px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 4;
+}
+.qbar button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  line-height: 1.1;
+  background: rgba(20, 24, 32, 0.85);
+  border: 1px solid #2a3040;
+  border-radius: 6px;
+  color: var(--fg);
+}
+.qbar .ico {
+  width: 32px;
+  height: 32px;
+}
+.ico.qw3, .ico.qw4, .ico.qw6 { background-image: url(../skin/toolbar.gif); background-size: 224px 32px; }
+.ico.qw3 { background-position: -96px 0; }
+.ico.qw4 { background-position: -128px 0; }
+.ico.qw6 { background-position: -192px 0; }
+.ico.qt0, .ico.qt3, .ico.qt7, .ico.qt8, .ico.qt11, .ico.qt14 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
+.ico.qt0 { background-position: 0 0; }
+.ico.qt3 { background-position: -96px 0; }
+.ico.qt7 { background-position: -224px 0; }
+.ico.qt8 { background-position: -256px 0; }
+.ico.qt11 { background-position: -352px 0; }
+.ico.qt14 { background-position: -448px 0; }

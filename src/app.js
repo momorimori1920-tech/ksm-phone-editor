@@ -67,6 +67,9 @@ function persist() {
       audioName: doc.audioName,
       durationPulses: doc.durationPulses,
       remote: doc.remote,
+      // server songs keep their audio / key-sound links so a reopened chart still plays
+      audioUrl: /^https?:/.test(doc.audioUrl ?? "") ? doc.audioUrl : "",
+      songFiles: Object.fromEntries(Object.entries(doc.songFiles ?? {}).filter(([, u]) => /^https?:/.test(u))),
       view: { ...view },
     };
     const list = [entry, ...readWorks().filter((w) => w.id !== doc.id)].slice(0, MAX_WORKS);
@@ -80,7 +83,9 @@ function persist() {
 
 function titleOf(work) {
   try {
-    return JSON.parse(work.text.replace(/^\uFEFF/, "")).meta?.title || work.name;
+    const meta = JSON.parse(work.text.replace(/^\uFEFF/, "")).meta ?? {};
+    // song title first, then which file (in / ex …) and its level, so two charts of one song can be told apart
+    return meta.title ? `${meta.title} · ${work.name}${meta.level ? ` Lv${meta.level}` : ""}` : work.name;
   } catch {
     return work.name;
   }
@@ -466,6 +471,8 @@ function chartEnd() {
 function resize() {
   const tb = document.querySelector("#editor .toolbar");
   if (tb) $("editor").style.setProperty("--toolbar-h", `${tb.offsetHeight}px`);
+  $("editor").style.setProperty("--chart-top", `${canvas.offsetTop}px`);
+  chartFree();
   dpr = window.devicePixelRatio || 1;
   const r = canvas.getBoundingClientRect();
   W = r.width;
@@ -603,11 +610,13 @@ function paint() {
     const y = pulseToY(m.pulse);
     if (y > -10 && y < H + 10) {
       ctx.fillStyle = "#8a93a6";
-      ctx.fillText(String(m.idx + 1), GUTTER - 6, y);
+      // just left of the LASER range, clear of the quick-button column on the far left
+      const nx = Math.max(GUTTER - 6, left - laneW * 0.5 - 3);
+      ctx.fillText(String(m.idx + 1), nx, y);
       const prev = measures[m.idx - 1];
       if (m.idx === 0 || prev.sig[0] !== m.sig[0] || prev.sig[1] !== m.sig[1]) {
         ctx.fillStyle = "#5c6577";
-        ctx.fillText(`${m.sig[0]}/${m.sig[1]}`, GUTTER - 6, y - 13);
+        ctx.fillText(`${m.sig[0]}/${m.sig[1]}`, nx, y - 13);
       }
     }
   }
@@ -746,6 +755,7 @@ canvas.addEventListener("pointerdown", (e) => {
       if (gesture?.mode !== "pending") return;
       const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
       gesture.mode = "srange";
+      pick = null;
       selection = { a: p, b: p };
       navigator.vibrate?.(15);
       refreshKbar();
@@ -939,7 +949,7 @@ canvas.addEventListener("pointercancel", endPointer);
 function tap(x, y) {
   if (view.tool === "knobL" || view.tool === "knobR") return tapKnob(view.tool === "knobL" ? 0 : 1, x, y);
   if (view.tool === "tempo") return tapBpm(y);
-  if (view.tool === "select") return tapSelect(y);
+  if (view.tool === "select") return tapSelect(x, y);
   if (view.tool === "stop") return tapStop(y);
   if (view.tool === "speed") return tapSpeed(y);
   if (view.tool === "camera") return tapCamera(y);
@@ -948,7 +958,7 @@ function tap(x, y) {
   if (view.tool === "fxse") return tapFxSe(x, y);
   if (view.tool === "ae") return tapAe(x, y);
   if (view.tool === "erase") {
-    const lh = laserAt(x, y);
+    const lh = laserAt(x, y) ?? laserBandAt(x, y);
     if (lh) return eraseLaserPoint(lh);
   }
   const before = snapshot();
@@ -1331,14 +1341,21 @@ function refreshKbar() {
   if ($("sbar").classList.contains("hidden") === sel) {
     $("sbar").classList.toggle("hidden", !sel);
   }
-  if (!sel) selection = null;
-  $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sBlank").disabled = $("sCutTime").disabled = $("sUp").disabled = $("sDown").disabled =
+  if (!sel) {
+    selection = null;
+    pick = null;
+  }
+  const picked = Boolean(pickLive());
+  $("sCopy").disabled = $("sCut").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sBlank").disabled = $("sCutTime").disabled =
     !(selection && selection.b > selection.a);
+  $("sDel").disabled = $("sUp").disabled = $("sDown").disabled = !(picked || (selection && selection.b > selection.a));
+  $("sLeft").disabled = $("sRight").disabled = !picked;
   $("sPaste").disabled = !(selection && clipboard);
   const knob = knobSide() >= 0;
   if ($("kbar").classList.contains("hidden") === knob) {
     $("kbar").classList.toggle("hidden", !knob);
   }
+  chartFree();
   $("kEnd").disabled = !active;
   $("kWide").disabled = !active;
   $("kWide").classList.toggle("on", active?.sec.w === 2);
@@ -1494,9 +1511,16 @@ function stopPlay() {
   const game = player.game;
   player.audio.pause();
   cancelAnimationFrame(player.raf);
+  const back = player.startScroll;
   player = null;
   $("playBtn").textContent = "재생";
-  if (game) show("editor");
+  // back to where playback started (asked for: scrolling back every time is a chore)
+  if (back !== undefined) view.scroll = back;
+  if (game) {
+    show("editor");
+    if (history.state?.kedit === "game") history.back();
+  }
+  draw();
 }
 const playOpt = { half: false, loop: false, tick: false, vol: 1 };
 let gameVisible = 2880; // pulses ahead shown in 테스트 플레이 (HS −/+)
@@ -1527,9 +1551,12 @@ async function startPlay(game = false) {
     : [];
   const events = [...soundEvents(), ...tickEv].filter((e) => e.t >= startT - 0.01).sort((a, b) => a.t - b.t);
   for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
-  player = { audio, raf: 0, events, next: 0, game };
+  player = { audio, raf: 0, events, next: 0, game, startScroll: view.scroll };
   $("playBtn").textContent = "정지";
-  if (game) show("game");
+  if (game) {
+    show("game");
+    history.pushState({ kedit: "game" }, "");
+  }
   const gc = $("gameCanvas");
   const gctx = gc.getContext("2d");
   const fitGame = () => {
@@ -1858,13 +1885,121 @@ function extraPut({ key, sub, item }, y) {
 }
 const selExtraKeys = () => (selection?.kinds ? [...selection.kinds].filter((k) => EXTRA_SHAPE[k]) : []);
 let clipboard = null; // { len, notes: {bt, fx}, lasers } relative to 0
-function tapSelect(y) {
-  const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
-  if (!selection || selection.b !== selection.a) selection = { a: p, b: p };
-  else if (p !== selection.a) selection = { a: Math.min(p, selection.a), b: Math.max(p, selection.a) };
-  else selection = null;
+// 선택 도구: tap a note or a LASER point = select just that (↑↓ one snap step, ←→ one lane / one knob step,
+// 삭제); tap empty = clear; press-and-drag = select a time range.
+let pick = null; // { type: "note", kind, lane, y } | { type: "knob", side, secY, idx }
+function pickLive() {
+  if (!pick) return null;
+  if (pick.type === "note") {
+    const arr = doc.notes[pick.kind][pick.lane];
+    const n = arr.find((o) => o.y === pick.y);
+    return n ? { ...pick, arr, n } : null;
+  }
+  const sec = doc.lasers[pick.side].find((o) => o.y === pick.secY);
+  return sec && pick.idx < sec.pts.length ? { ...pick, sec } : null;
+}
+function tapSelect(x, y) {
+  selection = null;
+  const lh = laserAt(x, y) ?? laserBandAt(x, y);
+  const nh = !lh && noteAt(x, y);
+  if (lh) pick = { type: "knob", side: lh.side, secY: lh.sec.y, idx: lh.idx };
+  else if (nh) pick = { type: "note", kind: nh.kind, lane: nh.lane, y: doc.notes[nh.kind][nh.lane][nh.index].y };
+  else pick = null;
   refreshKbar();
   draw();
+}
+// a tap on the LASER band itself (not only its points): the nearest point of that segment
+function laserBandAt(x, y) {
+  const { laneW } = lanesBox();
+  let best = null;
+  doc.lasers.forEach((arr, side) => {
+    for (const sec of arr) {
+      const pts = absPts(sec);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const ya = pulseToY(pts[i].y);
+        const yb = pulseToY(pts[i + 1].y);
+        if (y > ya + 6 || y < yb - 6) continue;
+        const t = ya === yb ? 0 : (ya - y) / (ya - yb);
+        const xm = kx(pts[i].v, sec.w) + (kx(pts[i + 1].v, sec.w) - kx(pts[i].v, sec.w)) * Math.min(1, Math.max(0, t));
+        const d = Math.abs(xm - x);
+        if (d < laneW * 0.6 && (!best || d < best.d)) best = { d, side, sec, idx: t < 0.5 ? i : i + 1 };
+      }
+    }
+  });
+  return best;
+}
+function movePick(dy, dx) {
+  const live = pickLive();
+  if (!live) return;
+  const before = snapshot();
+  const measures = measureStarts(doc.obj, chartEnd());
+  const stepY = (y) => (dy ? snap(measures, y + (MEASURE / view.grid) * dy, view.grid) : y);
+  if (live.type === "note") {
+    const { n } = live;
+    let lane = live.lane + dx;
+    const max = live.kind === "bt" ? 3 : 1;
+    if (lane < 0 || lane > max) return;
+    const ny = stepY(n.y);
+    if (ny < 0) return;
+    live.arr.splice(live.arr.indexOf(n), 1);
+    const target = doc.notes[live.kind][lane];
+    if (!canPlace(target, ny, n.l)) {
+      live.arr.push(n);
+      live.arr.sort((a, b) => a.y - b.y);
+      return toast("겹칩니다");
+    }
+    target.push({ y: ny, l: n.l });
+    target.sort((a, b) => a.y - b.y);
+    pick = { ...pick, lane, y: ny };
+  } else {
+    const { sec, idx } = live;
+    const pts = absPts(sec);
+    const p = pts[idx];
+    if (dy) {
+      const ny = stepY(p.y);
+      const lo = idx > 0 ? pts[idx - 1].y : -Infinity;
+      const hi = idx + 1 < pts.length ? pts[idx + 1].y : Infinity;
+      // stays between its neighbours (a 직각 pair moves together)
+      const pair = (idx > 0 && pts[idx - 1].y === p.y ? [idx - 1] : []).concat(idx + 1 < pts.length && pts[idx + 1].y === p.y ? [idx + 1] : []);
+      const idxs = [idx, ...pair];
+      const lo2 = Math.max(...idxs.map((i) => (i > 0 && !idxs.includes(i - 1) ? pts[i - 1].y : -Infinity)));
+      const hi2 = Math.min(...idxs.map((i) => (i + 1 < pts.length && !idxs.includes(i + 1) ? pts[i + 1].y : Infinity)));
+      if (ny <= lo2 || ny >= hi2 || ny < 0) return;
+      for (const i of idxs) pts[i].y = ny;
+      void lo;
+      void hi;
+    }
+    if (dx) {
+      const w = sec.w === 2 ? 2 : 1;
+      const grid = view.kgrid === "q25" ? Q25[w] : Array.from({ length: view.kgrid }, (_, i) => i / (view.kgrid - 1));
+      const cur = grid.reduce((m, c, i) => (Math.abs(c - p.v) < Math.abs(grid[m] - p.v) ? i : m), 0);
+      const ni = cur + dx;
+      if (ni < 0 || ni >= grid.length) return;
+      p.v = Math.round(grid[ni] * 1000) / 1000;
+    }
+    setAbs(sec, pts);
+    const other = doc.lasers[live.side].find((o) => o !== sec && !(sectionEnd(o) < sec.y || o.y > sectionEnd(sec)));
+    if (other) {
+      restore(before);
+      return toast("겹칩니다");
+    }
+    pick = { ...pick, secY: sec.y };
+  }
+  commit(before);
+  refreshKbar();
+}
+function deletePick() {
+  const live = pickLive();
+  if (!live) return;
+  if (live.type === "knob") {
+    eraseLaserPoint({ side: live.side, sec: live.sec, idx: live.idx });
+  } else {
+    const before = snapshot();
+    live.arr.splice(live.arr.indexOf(live.n), 1);
+    commit(before);
+  }
+  pick = null;
+  refreshKbar();
 }
 const inSel = (y) => y >= selection.a && y < selection.b;
 function copySel() {
@@ -1929,6 +2064,7 @@ $("sCut").onclick = () => {
   refreshKbar();
 };
 $("sDel").onclick = () => {
+  if (pickLive()) return deletePick();
   const before = snapshot();
   deleteSel();
   commit(before);
@@ -2128,9 +2264,31 @@ $("sCutTime").onclick = () => {
   commit(before);
   refreshKbar();
 };
-$("sUp").onclick = () => moveSel(1);
-$("sDown").onclick = () => moveSel(-1);
+$("sUp").onclick = () => (pickLive() ? movePick(1, 0) : moveSel(1));
+$("sDown").onclick = () => (pickLive() ? movePick(-1, 0) : moveSel(-1));
+$("sLeft").onclick = () => movePick(0, -1);
+$("sRight").onclick = () => movePick(0, 1);
 function paintSelection(left, right) {
+  const live = pickLive();
+  if (live) {
+    // the picked note / LASER point gets a selection frame
+    const { laneW } = lanesBox();
+    ctx.strokeStyle = "#4fb3ff";
+    ctx.lineWidth = 2;
+    if (live.type === "note") {
+      const w = live.kind === "fx" ? laneW * 2 : laneW;
+      const x = left + live.lane * w;
+      const y0 = pulseToY(live.n.y);
+      const y1 = pulseToY(live.n.y + live.n.l);
+      ctx.strokeRect(x + 1, Math.min(y1, y0 - laneW * 0.5) - 2, w - 2, Math.max(y0 - y1, laneW * 0.5) + 4);
+    } else {
+      const p = absPts(live.sec)[live.idx];
+      ctx.beginPath();
+      ctx.arc(kx(p.v, live.sec.w), pulseToY(p.y), laneW * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+  }
   if (!selection) return;
   const y0 = pulseToY(selection.a);
   const y1 = pulseToY(selection.b);
@@ -3107,5 +3265,42 @@ function fling() {
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-window.__kedit = { get doc() { return doc; }, view }; // for tests (view is mutated in place)
+window.__kedit = { get doc() { return doc; }, get pick() { return pick; }, view }; // for tests (view is mutated in place)
 show("home");
+
+// Android back button: leaves 테스트 플레이 (and only that) instead of closing the app page
+window.addEventListener("popstate", () => {
+  if (player?.game) stopPlay();
+});
+
+// room for the quick buttons: the chart minus the bar that may lie over its bottom
+function chartFree() {
+  const over = ["sbar", "kbar", "tbar"].map((i) => $(i)).find((e) => e && !e.classList.contains("hidden"));
+  $("editor").style.setProperty("--chart-free", `${canvas.offsetHeight - (over?.offsetHeight ?? 0)}px`);
+}
+// Quick buttons down the left edge of the chart (asked for: menu → find → tap is too slow for these).
+// Each one just presses the same button in the ≡ menu; pictures are K-Shoot Editor's where it has one.
+const QUICK = [
+  ["playBtn", "재생", "w3"], ["testPlayBtn", "테스트 플레이", "w4"], ["volBtn", "재생 볼륨", "w6"],
+  ["stopTool", "화면 정지", "t14"], ["speedTool", "채보 속도", "t0"], ["camTool", "카메라", "t11"],
+  ["commentTool", "주석", "t0"], ["slamTool", "직각음", "t8"], ["fxSeTool", "칩 FX 효과음", "t3"],
+  ["aeTool", "오디오 이펙트", "t7"], ["layerBtn", "레이어", ""], ["redoBtn", "다시 실행", ""], ["saveBtn", "저장", ""],
+];
+{
+  const bar = document.createElement("div");
+  bar.id = "qbar";
+  bar.className = "qbar";
+  for (const [id, name, icon] of QUICK) {
+    const b = document.createElement("button");
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    if (icon) {
+      const ic = document.createElement("span");
+      ic.className = `ico q${icon}`;
+      b.append(ic);
+    } else b.textContent = name === "다시 실행" ? "↷" : name;
+    b.onclick = () => $(id).click();
+    bar.append(b);
+  }
+  $("editor").append(bar);
+}
