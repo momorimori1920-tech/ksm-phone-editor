@@ -1575,7 +1575,9 @@ async function startPlay(game = false) {
       player.next = events.findIndex((e) => e.t >= ta - 0.01);
       if (player.next < 0) player.next = events.length;
     }
-    view.scroll = Math.max(0, secondsToPulse(doc.obj, t));
+    // 오디오 지연 (phone only): the sound reaches the ears late (wireless earphones), so the picture is held
+    // back by the same amount; key sounds go through the same earphones, so they stay on the music's clock
+    view.scroll = Math.max(0, secondsToPulse(doc.obj, Math.max(0, t - audioDelay / 1000)));
     while (player.next < events.length && events[player.next].t <= t + 0.01) {
       const e = events[player.next++];
       if (t - e.t > 0.15) continue; // too late (e.g. after a stall): skip
@@ -1627,6 +1629,18 @@ function toggleOpt(id, key) {
 $("halfBtn").onclick = () => toggleOpt("halfBtn", "half");
 $("loopBtn").onclick = () => toggleOpt("loopBtn", "loop");
 $("tickBtn").onclick = () => toggleOpt("tickBtn", "tick");
+// 오디오 지연 보정 (폰 전용, KSE에 없음): ms, kept on this device
+let audioDelay = Number(localStorage.getItem("kedit-audio-delay")) || 0;
+$("delayBtn").onclick = () => {
+  const a = prompt("오디오 지연 (ms)", String(audioDelay));
+  if (a === null) return;
+  const v = Math.round(Number(a));
+  if (!Number.isFinite(v) || v < 0 || v > 1000) return toast("0~1000");
+  audioDelay = v;
+  try {
+    localStorage.setItem("kedit-audio-delay", String(v));
+  } catch {}
+};
 $("volBtn").onclick = () => {
   const a = prompt("재생 볼륨 (%)", String(Math.round(playOpt.vol * 100)));
   const v = Number(a);
