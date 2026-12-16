@@ -27,7 +27,11 @@
     <section id="store" class="screen hidden">
       <h2>서버 보관함</h2>
       <label class="big file">
-        올리기
+        폴더 올리기
+        <input id="storeUploadDir" type="file" webkitdirectory multiple />
+      </label>
+      <label class="big file">
+        파일 올리기
         <input id="storeUpload" type="file" multiple />
       </label>
       <div id="storeList" class="stack"></div>

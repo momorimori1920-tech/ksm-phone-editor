@@ -51,6 +51,25 @@ export async function uploadSong(files, onStep) {
   return sid;
 }
 
+// Files picked as a folder (webkitRelativePath "parent/song/x.ogg" or "song/x.ogg"): one song per folder
+// that holds a .kson, with every file of that folder (audio, jacket, key sounds). Folders without .kson are skipped.
+export function songFolders(files) {
+  const dirs = new Map();
+  for (const f of files) {
+    const rel = f.webkitRelativePath || f.name;
+    const dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
+    if (!dirs.has(dir)) dirs.set(dir, []);
+    dirs.get(dir).push(f);
+  }
+  const songs = [];
+  let skipped = 0;
+  for (const [dir, list] of [...dirs].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (list.some((f) => /\.kson$/i.test(f.name))) songs.push({ dir, files: list });
+    else skipped++;
+  }
+  return { songs, skipped };
+}
+
 export async function saveChart(sid, name, text) {
   await put(`songs/${sid}/v${Date.now()}/${name}`, new Blob([text], { type: "application/json" }));
   await post({ action: "prune", sid, name });

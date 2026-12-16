@@ -1,7 +1,7 @@
 import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes, writePaths, floatText } from "./kson.js";
 import { measureStarts, pulseToSeconds, secondsToPulse, snap } from "./timing.js";
 import { paintGame } from "./game.js";
-import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, uploadSong } from "./store.js";
+import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, songFolders, uploadSong } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const STORE = "kedit.works";
@@ -233,6 +233,26 @@ async function openRemote(song, file) {
     toast("파일을 열지 못했습니다");
   }
 }
+
+$("storeUploadDir").onchange = async (e) => {
+  const files = [...(e.target.files || [])];
+  e.target.value = "";
+  if (!files.length) return;
+  const { songs } = songFolders(files);
+  if (!songs.length) return toast("kson 파일이 없습니다");
+  const total = songs.reduce((n, s) => n + s.files.length, 0);
+  let done = 0;
+  let failed = 0;
+  for (const s of songs) {
+    try {
+      await uploadSong(s.files, () => toast(`올리는 중 ${++done}/${total}`));
+    } catch {
+      failed++;
+    }
+  }
+  toast(failed ? `${songs.length - failed}곡 올림, ${failed}곡 실패` : `${songs.length}곡 올렸습니다`);
+  refreshStore();
+};
 
 $("storeUpload").onchange = async (e) => {
   const files = [...(e.target.files || [])];
