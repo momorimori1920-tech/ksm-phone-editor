@@ -447,15 +447,13 @@ const ctx = canvas.getContext("2d");
 let W = 0;
 let H = 0;
 let dpr = 1;
-const GUTTER = 34;
 const JUDGE_FROM_BOTTOM = 56; // px between canvas bottom and the line where `scroll` sits
 
-// Lanes keep one width (room for the LASER range beside them). Only while a wide (레인 이탈)
-// LASER is being edited do they shrink so its 2x range fits on the phone screen.
-const editingWide = () => active?.sec.w === 2;
+// Lanes keep one width, always (K-Shoot Editor never resizes them): the whole wide (레인 이탈, 2x)
+// LASER range — 10 lanes plus half a LASER each side — fits the chart's width on any chart.
 function lanesBox() {
-  const laneW = Math.min(84, (W - GUTTER - 12) / (editingWide() ? 11 : 6));
-  const left = GUTTER + (W - GUTTER - laneW * 4) / 2;
+  const laneW = Math.min(84, (W - 8) / 11);
+  const left = (W - laneW * 4) / 2;
   return { left, laneW, right: left + laneW * 4 };
 }
 const pulseToY = (p) => H - JUDGE_FROM_BOTTOM - (p - view.scroll) * view.zoom;
@@ -469,10 +467,6 @@ function chartEnd() {
 }
 
 function resize() {
-  const tb = document.querySelector("#editor .toolbar");
-  if (tb) $("editor").style.setProperty("--toolbar-h", `${tb.offsetHeight}px`);
-  $("editor").style.setProperty("--chart-top", `${canvas.offsetTop}px`);
-  chartFree();
   dpr = window.devicePixelRatio || 1;
   const r = canvas.getBoundingClientRect();
   W = r.width;
@@ -610,8 +604,8 @@ function paint() {
     const y = pulseToY(m.pulse);
     if (y > -10 && y < H + 10) {
       ctx.fillStyle = "#8a93a6";
-      // just left of the LASER range, clear of the quick-button column on the far left
-      const nx = Math.max(GUTTER - 6, left - laneW * 0.5 - 3);
+      // just left of the 1x LASER range
+      const nx = Math.max(24, left - laneW * 0.5 - 3);
       ctx.fillText(String(m.idx + 1), nx, y);
       const prev = measures[m.idx - 1];
       if (m.idx === 0 || prev.sig[0] !== m.sig[0] || prev.sig[1] !== m.sig[1]) {
@@ -1355,7 +1349,6 @@ function refreshKbar() {
   if ($("kbar").classList.contains("hidden") === knob) {
     $("kbar").classList.toggle("hidden", !knob);
   }
-  chartFree();
   $("kEnd").disabled = !active;
   $("kWide").disabled = !active;
   $("kWide").classList.toggle("on", active?.sec.w === 2);
@@ -1372,7 +1365,7 @@ $("kWide").onclick = () => {
   active.sec.dirty = true;
   commit(before);
   refreshKbar();
-  resize(); // lane width depends on whether the chart has wide LASERs
+  
 };
 $("kGrid").onclick = () => {
   view.kgrid = KGRIDS[(Math.max(0, KGRIDS.indexOf(view.kgrid)) + 1) % KGRIDS.length];
@@ -3340,11 +3333,6 @@ window.addEventListener("popstate", () => {
   if (player?.game) stopPlay();
 });
 
-// room for the quick buttons: the chart minus the bar that may lie over its bottom
-function chartFree() {
-  const over = ["sbar", "kbar", "tbar"].map((i) => $(i)).find((e) => e && !e.classList.contains("hidden"));
-  $("editor").style.setProperty("--chart-free", `${canvas.offsetHeight - (over?.offsetHeight ?? 0)}px`);
-}
 // Quick buttons down the left edge of the chart (asked for: menu → find → tap is too slow for these).
 // Each one just presses the same button in the ≡ menu; pictures are K-Shoot Editor's where it has one.
 const QUICK = [
