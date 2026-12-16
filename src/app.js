@@ -469,8 +469,8 @@ const SKIN = {
   btLong: ["note2", 0, 0, 9, 1],
   fxLong: ["lnote", 0, 0, 19, 1],
   laserStart: [
-    ["laser", 0, 0, 9, 6],
-    ["laser", 9, 0, 9, 6],
+    ["laser", 0, 12, 9, 6],
+    ["laser", 9, 12, 9, 6],
   ],
   laserEnd: [
     ["laser", 0, 12, 9, 6],
@@ -564,32 +564,25 @@ function paint() {
     ctx.fillRect(left, 0, laneW * 4, yEnd);
   }
 
-  paintLasers();
-
-  // notes with the editor's own sprites (imgs/editor in the KSM folder)
+  // draw order as in K-Shoot Editor: long notes, then LASERs (see-through), then chips on top,
+  // so a LASER is never hidden by a long note and a chip is never hidden by a LASER
   const CHIP = 7;
-  doc.notes.fx.forEach((lane, i) => {
-    const x = left + i * laneW * 2 + 1;
-    const w = laneW * 2 - 1;
-    for (const n of lane) {
-      const y0 = pulseToY(n.y);
-      const y1 = pulseToY(n.y + n.l);
-      if (y0 < -20 || y1 > H + 20) continue;
-      if (n.l > 0) stretch(SKIN.fxLong, x, y1, w, y0 - y1);
-      else sprite(SKIN.fxChip, x, y0 - CHIP / 2, w, CHIP);
-    }
-  });
-  doc.notes.bt.forEach((lane, i) => {
-    const x = left + i * laneW + 1;
-    const w = laneW - 1;
-    for (const n of lane) {
-      const y0 = pulseToY(n.y);
-      const y1 = pulseToY(n.y + n.l);
-      if (y0 < -20 || y1 > H + 20) continue;
-      if (n.l > 0) stretch(SKIN.btLong, x + 2, y1, w - 4, y0 - y1);
-      else sprite(SKIN.btChip, x + 2, y0 - CHIP / 2 + 1, w - 4, CHIP - 2);
-    }
-  });
+  const longs = (kind, i, n) => {
+    const y0 = pulseToY(n.y);
+    const y1 = pulseToY(n.y + n.l);
+    if (y0 < -20 || y1 > H + 20) return;
+    if (kind === "fx") stretch(SKIN.fxLong, left + i * laneW * 2 + 1, y1, laneW * 2 - 1, y0 - y1);
+    else stretch(SKIN.btLong, left + i * laneW + 3, y1, laneW - 5, y0 - y1);
+  };
+  const chips = (kind, i, n) => {
+    const y0 = pulseToY(n.y);
+    if (y0 < -20 || y0 > H + 20) return;
+    if (kind === "fx") sprite(SKIN.fxChip, left + i * laneW * 2 + 1, y0 - CHIP / 2, laneW * 2 - 1, CHIP);
+    else sprite(SKIN.btChip, left + i * laneW + 3, y0 - CHIP / 2 + 1, laneW - 5, CHIP - 2);
+  };
+  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
+  paintLasers();
+  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
 
   // drag preview of a long note
   if (gesture?.mode === "long" && gesture.note) {
@@ -997,7 +990,7 @@ function paintLasers() {
     for (const sec of arr) {
       if (sec.y > top || sectionEnd(sec) < bottom) continue;
       const pts = absPts(sec);
-      strokeKnob(k, pts, side >= 0 && side !== k ? 0.5 : 1);
+      strokeKnob(k, pts, side >= 0 && side !== k ? 0.4 : 0.8);
       stamp(SKIN.laserStart[k], kx(pts[0].v, sec.w), pulseToY(pts[0].y) + 10, 2);
       if (side === k) {
         const on = active?.sec === sec;
