@@ -126,6 +126,8 @@ function openDoc({ id, text, notes, lasers, beat, camera, audioUrl = "", songFil
   redo = [];
   active = null;
   if (!keepView) view.scroll = 0;
+  // restored work (notes etc. passed in) counts as not saved yet
+  doc.savedSnap = notes || lasers || beat || camera ? "" : snapshot();
   show("editor");
   persist();
 }
@@ -381,12 +383,22 @@ $("gridBtn").onclick = () => {
 $("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
 
 $("menuClose").onclick = () => $("menu").classList.add("hidden");
-$("homeBtn").onclick = () => {
+// Leaving the editor with unsaved changes asks first (K-Shoot Editor wording).
+async function leaveEditor(to) {
+  finishActive();
   stopPlay();
   $("menu").classList.add("hidden");
-  show("home");
-};
-$("saveBtn").onclick = async () => {
+  if (doc && snapshot() !== doc.savedSnap) {
+    if (confirm(`'${doc.name}' 파일이 변경되었습니다.\n덮어쓰시겠습니까?`)) {
+      if (!(await saveDoc())) return;
+    } else if (!confirm("변경 내용을 버리고 계속")) return;
+  }
+  show(to);
+}
+$("homeBtn").onclick = () => leaveEditor("home");
+$("storeBackBtn").onclick = () => leaveEditor("store");
+$("saveBtn").onclick = () => saveDoc();
+async function saveDoc() {
   finishActive();
   doc.text = writeLasers(writeNotes(doc.text, doc.notes), doc.lasers);
   if (doc.beatDirty) doc.text = writeBeat(doc.text, doc.obj.beat);
@@ -401,11 +413,13 @@ $("saveBtn").onclick = async () => {
     toast("저장 중");
     try {
       await saveChart(doc.remote.sid, doc.remote.name, doc.text);
+      doc.savedSnap = snapshot();
       toast("저장했습니다");
+      return true;
     } catch {
       toast("저장하지 못했습니다");
+      return false;
     }
-    return;
   }
   const blob = new Blob([doc.text], { type: "application/json" });
   const a = document.createElement("a");
@@ -416,9 +430,11 @@ $("saveBtn").onclick = async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   $("menu").classList.add("hidden");
+  doc.savedSnap = snapshot();
   persist();
   toast("저장했습니다");
-};
+  return true;
+}
 
 // ---------------------------------------------------------------- geometry
 const canvas = $("chart");
@@ -488,9 +504,10 @@ const SKIN = {
   fxChip: ["lnote2", 0, 0, 19, 5],
   btLong: ["note2", 0, 0, 9, 1],
   fxLong: ["lnote", 0, 0, 19, 1],
+  // KSE at lane widths like the phone's shows rows 0-5 (colour box, white mark); rows 12-17 only when zoomed far out
   laserStart: [
-    ["laser", 0, 12, 9, 6],
-    ["laser", 9, 12, 9, 6],
+    ["laser", 0, 0, 9, 6],
+    ["laser", 9, 0, 9, 6],
   ],
   laserEnd: [
     ["laser", 0, 12, 9, 6],
@@ -979,7 +996,7 @@ function strokeKnob(k, pts) {
   const { laneW } = lanesBox();
   if (view.laserInvert) k = 1 - k;
   const hw = laneW * 0.45; // half of the horizontal width
-  const barH = Math.min(laneW * 0.6, 12);
+  const barH = laneW * 0.6; // KSE: about 0.6 of a lane, scaling with the lanes like the chips
   if (kcv.width !== canvas.width || kcv.height !== canvas.height) {
     kcv.width = canvas.width;
     kcv.height = canvas.height;
@@ -1029,6 +1046,12 @@ function strokeKnob(k, pts) {
     } else run.push([xb, yb]);
   }
   flush();
+  // a section ending in a 직각 gets a one-lane-high block at the side it arrives at (KSE)
+  const n = pts.length;
+  if (n >= 2 && pts[n - 1].y === pts[n - 2].y) {
+    const xe = kx(pts[n - 1].v, pts[n - 1].w);
+    kctx.fillRect(xe - hw, pulseToY(pts[n - 1].y) - laneW, hw * 2, laneW);
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "lighter";
@@ -1045,7 +1068,12 @@ function paintLasers() {
       if (sec.y > top || sectionEnd(sec) < bottom) continue;
       const pts = absPts(sec);
       strokeKnob(k, pts);
-      stamp(SKIN.laserStart[k], kx(pts[0].v, sec.w), pulseToY(pts[0].y) + 10, 2);
+      // start mark (laser.gif) just under the start line, as wide as the LASER, touching it (KSE)
+      {
+        const mw = lanesBox().laneW * 0.9;
+        const [, , , sw, sh] = SKIN.laserStart[k];
+        stretch(SKIN.laserStart[view.laserInvert ? 1 - k : k], kx(pts[0].v, sec.w) - mw / 2, pulseToY(pts[0].y), mw, (mw * sh) / sw);
+      }
       if (side === k) {
         const on = active?.sec === sec;
         ctx.fillStyle = on ? "#ffffff" : KNOB_COLOR[k];
