@@ -593,11 +593,11 @@ function paint() {
   for (const m of measures) {
     if (m.pulse > top + m.len) break;
     if (m.pulse + m.len < bottom) continue;
-    for (let p = m.pulse; p < m.pulse + m.len - 0.5; p += step) {
+    // KSE draws only the measure line (yellow) and the beat lines (gray), whatever the snap
+    for (let p = m.pulse; p < m.pulse + m.len - 0.5; p += MEASURE / m.sig[1]) {
       const y = pulseToY(p);
       if (y < -2 || y > H + 2) continue;
-      const beat = Math.abs((p - m.pulse) % (MEASURE / m.sig[1])) < 0.5;
-      ctx.fillStyle = p === m.pulse ? "#ffff00" : beat ? "#6b6b6b" : "#1e1e1e";
+      ctx.fillStyle = p === m.pulse ? "#ffff00" : "#6b6b6b";
       ctx.fillRect(left, Math.round(y), laneW * 4, 1);
     }
     const y = pulseToY(m.pulse);
