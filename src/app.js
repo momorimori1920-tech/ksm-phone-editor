@@ -656,6 +656,7 @@ function paint() {
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
   paintCamera(left, right);
+  paintKseValues(left, right, laneW);
   if (shown("comment")) paintComments(left);
   paintSlamMarks(left, right);
   if ((view.tool === "fxse" || view.tool === "fx") && shown("chipFx")) paintFxSe(left, laneW);
@@ -2857,6 +2858,53 @@ function camAt(key, pulse) {
     if (pulse < b[0]) return endV(a) + ((startV(b) - endV(a)) * (pulse - a[0])) / (b[0] - a[0]);
   }
   return endV(list.at(-1));
+}
+// Values written on the chart as K-Shoot Editor shows them with every layer on (measured from its screen):
+// a 1px line from 0.88 lane left of the lanes to 0.88 lane right of them, and the value just above the line, starting at the line's left end. Several at one height stack upwards.
+const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", param: "#e1ff59" };
+const TILT_WORD = { zero: "ZERO", normal: "NORMAL", bigger: "BIGGER", biggest: "BIGGEST", keep_normal: "KEEP(NOR)", keep_bigger: "KEEP(ER)", keep_biggest: "KEEP(EST)" };
+const LASER_AE_SHORT = { peaking_filter: "PEAK", high_pass_filter: "HPF", low_pass_filter: "LPF", bitcrusher: "BITC" };
+function paintKseValues(left, right, laneW) {
+  const tags = [];
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const two = (v, f) => (Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? `${f(v[0])};${f(v[1])}` : f(Array.isArray(v) ? v[0] : v));
+  if (shown("zoomBottom") && view.tool !== "camera") for (const [y, v] of camGet("zoom_bottom", false) ?? []) tags.push([y, "zoom_bottom", `B:${two(v, (x) => Math.round(x))}`]);
+  if (shown("zoomTop") && view.tool !== "camera") for (const [y, v] of camGet("zoom_top", false) ?? []) tags.push([y, "zoom_top", `T:${two(v, (x) => Math.round(x))}`]);
+  if (shown("tilt") && view.tool !== "camera")
+    for (const [y, v] of camGet("tilt", false) ?? []) {
+      const val = Array.isArray(v) && Array.isArray(v[1]) ? v[0] : v;
+      tags.push([y, "tilt", typeof val === "string" ? TILT_WORD[val] ?? val.toUpperCase() : two(val, pct)]);
+    }
+  if (shown("slamVol") && view.tool !== "slam") for (const [y, v] of camGet("slam_vol", false) ?? []) tags.push([y, "slam_vol", String(Math.round(v * 100))]);
+  if (shown("laserAe") && view.tool !== "ae") {
+    const defs = camGet("ae_laser_def", false) ?? [];
+    for (const [name, ys] of Object.entries(camGet("ae_laser", false) ?? {}))
+      for (const y of ys) tags.push([y, "ae_laser", defs.some((d) => d[0] === name) ? name : LASER_AE_SHORT[name] ?? name]);
+  }
+  for (const [key, layer, tag] of [["ae_laser_param", "laserAeParam", "filter"], ["ae_fx_param", "fxAeParam", "fx"]])
+    if (shown(layer) && view.tool !== "ae")
+      for (const [name, params] of Object.entries(camGet(key, false) ?? {}))
+        for (const [param, list] of Object.entries(params)) for (const [y, v] of list) tags.push([y, "param", `${tag}:${name}:${param}=${v}`]);
+  if (!tags.length) return;
+  // KSE draws these in a proportional sans font, about 1.1-1.25 lane high (measured at two zooms)
+  const size = Math.max(7, laneW * 1.15);
+  const x0 = left - laneW * 0.88;
+  const x1 = right + laneW * 0.88;
+  ctx.font = `${size}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  const stack = new Map();
+  const order = ["zoom_bottom", "zoom_top", "tilt", "slam_vol", "ae_laser", "param"];
+  tags.sort((a, b) => a[0] - b[0] || order.indexOf(a[1]) - order.indexOf(b[1]));
+  for (const [y, kind, text] of tags) {
+    const sy = Math.round(pulseToY(y));
+    if (sy < -size * 4 || sy > H + 4) continue;
+    const k = stack.get(sy) ?? 0;
+    stack.set(sy, k + 1);
+    ctx.fillStyle = KSE_TAG[kind];
+    if (k === 0) ctx.fillRect(x0, sy, x1 - x0, 1);
+    ctx.fillText(text, x0, sy - k * size, kind === "param" ? x1 - x0 : undefined);
+  }
 }
 function paintCamera(left, right) {
   if (view.tool !== "camera") return;
