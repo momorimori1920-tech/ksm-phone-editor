@@ -640,6 +640,7 @@ function paint() {
   paintLasers();
   for (const kind of ["fx", "bt"])
     if (shown(kind === "fx" ? "chipFx" : "chipBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
+  paintFxLabels(left, laneW);
 
   // drag preview of a long note
   if (gesture?.mode === "long" && gesture.note) {
@@ -2526,15 +2527,63 @@ function fxLongParts(lane, n) {
   const marks = [];
   for (const [name, lanes] of Object.entries(camGet("ae_fx", false) ?? {})) {
     const def = (camGet("ae_fx_def", false) ?? []).find((d) => d[0] === name);
-    const row = FX_TYPE_ROW[def ? def[1]?.type : name] ?? 0;
+    const type = def ? def[1]?.type : name;
+    const row = FX_TYPE_ROW[type] ?? 0;
     for (const e of lanes?.[lane] ?? []) {
       const y = Array.isArray(e) ? e[0] : e;
-      if (y >= n.y && y < n.y + n.l) marks.push([y, row]);
+      if (y >= n.y && y < n.y + n.l) marks.push([y, row, fxLabel(name, Boolean(def), type, Array.isArray(e) ? e[1] : null)]);
     }
   }
   marks.sort((p, q) => p[0] - q[0]);
-  if (!marks.length || marks[0][0] > n.y) marks.unshift([n.y, 0]);
-  return marks.map(([y, row], k) => [y, k + 1 < marks.length ? marks[k + 1][0] : n.y + n.l, row]);
+  if (!marks.length || marks[0][0] > n.y) marks.unshift([n.y, 0, ""]);
+  return marks.map(([y, row, label], k) => [y, k + 1 < marks.length ? marks[k + 1][0] : n.y + n.l, row, label]);
+}
+// Label on a long FX note, as K-Shoot Editor writes it (abbreviations from its program):
+// own effect = its name, plus " N" when the note sets wave_length 1/N ("LR 16", "LR 8");
+// preset = short name with N right-aligned in two places ("Re16", "Ec 6"), or the longer name without N.
+const FX_ABBR = { retrigger: ["Retr", "Re"], gate: ["Ga", "Ga"], flanger: ["Flan"], pitch_shift: ["Pitc"], bitcrusher: ["BitC"], phaser: ["Phas"], wobble: ["Wobb", "Wo"], tapestop: ["TStp"], echo: ["Ec", "Ec"], sidechain: ["SiCh"] };
+function fxLabel(name, own, type, params) {
+  const m = /^1\/(\d+)$/.exec(params?.wave_length ?? "");
+  const n = m ? m[1] : "";
+  if (own) return n ? `${name} ${n}` : name;
+  if (!name) return "";
+  const [plain, short] = FX_ABBR[type] ?? [name];
+  return n && short ? short + n.padStart(2, " ") : plain;
+}
+// Lines as KSE wraps them in the two-lane box: whole if it fits, else at spaces, else cut in equal parts.
+function fxLabelLines(text, perLine) {
+  if (text.length <= perLine) return [text];
+  if (text.includes(" ")) return text.split(/\s+/);
+  const parts = Math.ceil(text.length / perLine);
+  const size = Math.ceil(text.length / parts);
+  const out = [];
+  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
+  return out;
+}
+function paintFxLabels(left, laneW) {
+  if (!shown("longFx")) return;
+  // KSE (measured): text one lane high, 4 half-width characters across the two lanes; a phone font that is
+  // wider than MS Gothic is squeezed into the same box so the lines break where KSE breaks them
+  const size = Math.max(6, laneW);
+  const boxW = laneW * 2 - 3;
+  ctx.font = `${size}px "MS Gothic", ui-monospace, monospace`;
+  const per = 4;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffffff";
+  doc.notes.fx.forEach((laneNotes, i) => {
+    for (const n of laneNotes) {
+      if (n.l <= 0) continue;
+      for (const [, b, , label] of fxLongParts(i, n)) {
+        if (!label) continue;
+        const yt = pulseToY(b); // top of the part (later in time is higher)
+        if (yt > H + 20 || yt < -size * 3) continue;
+        fxLabelLines(label, per).forEach((ln, k) =>
+          ctx.fillText(ln, left + i * laneW * 2 + 2, yt + 1 + k * size, Math.min(boxW, (boxW * ln.length) / per)),
+        );
+      }
+    }
+  });
 }
 function paintAe(left, right, laneW) {
   if (view.tool !== "ae") return;
