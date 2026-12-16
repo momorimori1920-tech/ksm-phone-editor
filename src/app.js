@@ -493,7 +493,7 @@ function draw() {
 // ---------------------------------------------------------------- editor skin
 // Pixel sprites from K-Shoot MANIA's imgs/editor, drawn as 9-slices (1px borders kept 3px thick).
 const SKIN_IMG = {};
-for (const name of ["note", "note2", "lnote", "lnote2", "laser"]) {
+for (const name of ["note", "note2", "lnote", "lnote2", "laser", "spin", "stop"]) {
   const img = new Image();
   img.onload = () => draw();
   img.src = `skin/${name}.gif`;
@@ -614,6 +614,27 @@ function paint() {
   // lane separators
   ctx.fillStyle = "#6b6b6b";
   for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, 1, H);
+  // 회전 이펙트 / 화면 정지 as K-Shoot Editor: imgs/editor/spin.gif (spin · half_spin · swing columns) and
+  // stop.gif stretched over the event, added like the other layers (two overlapping swings double up)
+  if (shown("spin"))
+    for (const [type, list] of Object.entries(camGet("spin", false) ?? {})) {
+      const col = { spin: 0, half_spin: 1, swing: 2 }[type];
+      if (col === undefined) continue;
+      for (const [y, dir, len] of list) {
+        const y0 = pulseToY(y);
+        const y1 = pulseToY(y + len);
+        if (y0 < -2 || y1 > H + 2) continue;
+        // one half of the picture by direction: 1 = the right half (line to the upper right), -1 = the left half
+        stretch(["spin", col * 82 + (dir > 0 ? 41 : 0), 0, 41, 192], left, y1, laneW * 4, y0 - y1);
+      }
+    }
+  if (shown("stop"))
+    for (const [y, l] of doc.obj.beat?.stop ?? []) {
+      const y0 = pulseToY(y);
+      const y1 = pulseToY(y + l);
+      if (y0 < -2 || y1 > H + 2) continue;
+      stretch(["stop", 0, 0, 41, 192], left, y1, laneW * 4, y0 - y1);
+    }
   ctx.globalCompositeOperation = "source-over";
   // chart end
   const yEnd = pulseToY(end);
@@ -2062,10 +2083,10 @@ function paintStopsAndSpeed(left, right) {
     const y0 = pulseToY(y);
     const y1 = pulseToY(y + l);
     if (y0 < -30 || y1 > H + 30) continue;
-    ctx.fillStyle = on ? "rgba(255,60,60,0.35)" : "rgba(255,60,60,0.18)";
-    ctx.fillRect(right + 2, y1, 10, Math.max(2, y0 - y1));
-    ctx.fillStyle = "#ff3c3c";
-    ctx.fillRect(left, Math.round(y0), right - left + 12, 1);
+    if (gesture?.mode === "stopdrag" && y === gesture.stop.y) {
+      ctx.fillStyle = "rgba(255,60,60,0.35)";
+      ctx.fillRect(left, y1, right - left, Math.max(2, y0 - y1));
+    }
   }
   ctx.font = "bold 10px system-ui";
   ctx.textAlign = "left";
