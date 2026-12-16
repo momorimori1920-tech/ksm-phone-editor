@@ -2148,40 +2148,278 @@ $("slamTool").onclick = () => selectMenuTool("slam");
 $("fxSeTool").onclick = () => selectMenuTool("fxse");
 $("aeTool").onclick = () => selectMenuTool("ae");
 $("aeParam").onchange = () => draw();
-// 오디오 이펙트 정의: FX / LASER, then a name, then "종류 파라미터=값 ..." (empty answer deletes the definition)
+// ---------------------------------------------------------------- 오디오 이펙트 정의 (K-Shoot Editor dialog)
+// Params per type, with KSE's unit label and the default shown for presets (read from KSE's dialog).
+const AE_TYPES = {
+  retrigger: [["update_period", "length", "1/2"], ["wave_length", "length", "0"], ["rate", "rate", "70%"], ["update_trigger", "switch", "off"], ["mix", "rate", "0%>100%"]],
+  gate: [["wave_length", "length", "0"], ["rate", "rate", "50%"], ["mix", "rate", "0%>90%"]],
+  flanger: [["period", "length", "2"], ["delay", "sample", "30samples"], ["depth", "sample", "45samples"], ["feedback", "rate", "60%"], ["stereo_width", "rate", "0%"], ["vol", "rate", "75%"], ["mix", "rate", "0%>80%"]],
+  pitch_shift: [["pitch", "pitch", "0>12"], ["chunk_size", "sample", "700samples"], ["overlap", "rate", "40%"], ["mix", "rate", "0%>100%"]],
+  bitcrusher: [["reduction", "sample", "0samples-30samples"], ["mix", "rate", "0%>100%"]],
+  phaser: [["period", "length", "1/2"], ["stage", "int", "6"], ["freq_1", "freq", "1500Hz"], ["freq_2", "freq", "20000Hz"], ["q", "float", "0.707"], ["feedback", "rate", "35%"], ["stereo_width", "rate", "75%"], ["hi_cut_gain", "dB", "-8dB"], ["mix", "rate", "0%>50%"]],
+  wobble: [["wave_length", "length", "0"], ["freq_1", "freq", "500Hz"], ["freq_2", "freq", "20000Hz"], ["q", "float", "1.414"], ["mix", "rate", "0%>80%"]],
+  tapestop: [["speed", "rate", "50%"], ["trigger", "switch", "off>on"], ["mix", "rate", "0%>100%"]],
+  echo: [["update_period", "length", "0"], ["wave_length", "length", "0"], ["update_trigger", "switch", "off>on"], ["feedback_level", "rate", "60%"], ["mix", "rate", "0%>100%"]],
+  sidechain: [["period", "length", "1/4"], ["hold_time", "length", "50ms"], ["attack_time", "length", "10ms"], ["release_time", "length", "1/8"], ["ratio", "float", "1>5"]],
+  switch_audio: [["filename", "filename", ""]],
+  peaking_filter: [["v", "rate", "0%-100%"], ["freq", "freq", "50Hz"], ["freq_max", "freq", "9000Hz"], ["bandwidth", "float", "0.5"], ["gain", "rate", "50%"], ["mix", "rate", "0%>100%"]],
+  high_pass_filter: [["v", "rate", "0%-100%"], ["freq", "freq", "100Hz"], ["freq_max", "freq", "2200Hz"], ["q", "float", "1.414"], ["mix", "rate", "0%>100%"]],
+  low_pass_filter: [["v", "rate", "0%-100%"], ["freq", "freq", "15000Hz"], ["freq_max", "freq", "800Hz"], ["q", "float", "1.414"], ["mix", "rate", "0%>100%"]],
+};
+const AE_PRESET_LIST = {
+  fx: [["Retrigger", "retrigger"], ["Gate", "gate"], ["Flanger", "flanger"], ["PitchShift", "pitch_shift"], ["BitCrusher", "bitcrusher"], ["Phaser", "phaser"], ["Wobble", "wobble"], ["TapeStop", "tapestop"], ["Echo", "echo"], ["SideChain", "sidechain"]],
+  laser: [["Peaking Filter", "peaking_filter"], ["High Pass Filter", "high_pass_filter"], ["Low Pass Filter", "low_pass_filter"], ["BitCrusher", "bitcrusher"]],
+};
+// ksh text form used by KSE's 텍스트로 편집 (#define_fx / #define_filter)
+const KSH_TYPE = { retrigger: "Retrigger", gate: "Gate", flanger: "Flanger", pitch_shift: "PitchShift", bitcrusher: "BitCrusher", phaser: "Phaser", wobble: "Wobble", tapestop: "TapeStop", echo: "Echo", sidechain: "SideChain", switch_audio: "SwitchAudio", high_pass_filter: "HighPassFilter", low_pass_filter: "LowPassFilter", peaking_filter: "PeakingFilter" };
+const KSH_PARAM = { attack_time: "attackTime", chunk_size: "chunkSize", feedback_level: "feedbackLevel", filename: "fileName", freq_max: "freqMax", hi_cut_gain: "hiCutGain", freq_2: "hiFreq", hold_time: "holdTime", freq_1: "loFreq", overlap: "overWrap", release_time: "releaseTime", stereo_width: "stereoWidth", update_trigger: "updateTrigger", wave_length: "waveLength", update_period: "updatePeriod", q: "Q" };
+// kson keeps params in name order (as K-Shoot Editor saves them)
+const sortedV = (v) => Object.fromEntries(Object.entries(v).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
+const unmap = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [v, k]));
+const KSH_TYPE_R = unmap(KSH_TYPE);
+const KSH_PARAM_R = unmap(KSH_PARAM);
+
+const ad = { kind: "fx", sel: 0, draft: null };
+const adKey = () => (ad.kind === "fx" ? "ae_fx_def" : "ae_laser_def");
+function adDefs(create) {
+  let arr = camGet(adKey(), create);
+  if (arr && !Array.isArray(arr)) {
+    arr = Object.entries(arr);
+    if (create) setObjPath(doc.obj, CAM_PATH[adKey()], arr);
+  }
+  return arr ?? [];
+}
+function adItems() {
+  return [...AE_PRESET_LIST[ad.kind].map(([label, type]) => ({ preset: true, label: `${label} (프리셋)`, name: type, type, v: {} })),
+    ...adDefs(false).map(([name, d]) => ({ preset: false, label: name, name, type: d?.type ?? "retrigger", v: { ...(d?.v ?? {}) } }))];
+}
+function adTypeOptions(sel) {
+  sel.replaceChildren(...Object.keys(AE_TYPES).map((t) => Object.assign(document.createElement("option"), { value: t, textContent: t })));
+}
+function adRender() {
+  $("adTabFx").classList.toggle("on", ad.kind === "fx");
+  $("adTabLaser").classList.toggle("on", ad.kind === "laser");
+  const items = adItems();
+  ad.sel = Math.min(ad.sel, items.length - 1);
+  $("adList").replaceChildren(
+    ...items.map((it, i) => {
+      const d = document.createElement("div");
+      d.textContent = it.label;
+      if (i === ad.sel) d.className = "sel";
+      d.onclick = () => adSelect(i);
+      return d;
+    }),
+  );
+  const it = items[ad.sel];
+  if (!ad.draft) ad.draft = JSON.parse(JSON.stringify(it));
+  const dr = ad.draft;
+  $("adName").value = dr.name;
+  $("adName").disabled = it.preset;
+  adTypeOptions($("adType"));
+  $("adType").value = dr.type;
+  $("adType").disabled = it.preset;
+  $("adDel").disabled = it.preset;
+  const box = $("adParams");
+  box.replaceChildren();
+  for (const [p, unit, def] of AE_TYPES[dr.type] ?? []) {
+    const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: p in dr.v, disabled: it.preset });
+    const lb = Object.assign(document.createElement("span"), { textContent: `${p} (${unit})` });
+    const tx = Object.assign(document.createElement("input"), { value: dr.v[p] ?? def, disabled: it.preset || !(p in dr.v) });
+    cb.onchange = () => {
+      if (cb.checked) dr.v[p] = tx.value;
+      else delete dr.v[p];
+      tx.disabled = !cb.checked;
+      adDirtyUi();
+    };
+    tx.oninput = () => {
+      dr.v[p] = tx.value;
+      adDirtyUi();
+    };
+    box.append(cb, lb, tx);
+  }
+  adDirtyUi();
+}
+function adDirty() {
+  const it = adItems()[ad.sel];
+  return !it.preset && JSON.stringify({ n: it.name, t: it.type, v: it.v }) !== JSON.stringify({ n: ad.draft.name, t: ad.draft.type, v: ad.draft.v });
+}
+function adDirtyUi() {
+  const d = adDirty();
+  $("adRevert").disabled = !d;
+  $("adApply").disabled = !d;
+}
+function adAsk() {
+  // before leaving an edited effect: KSE "적용되지 않은 변경이 있습니다. 적용하시겠습니까?"
+  if (!adDirty()) return true;
+  if (confirm("적용되지 않은 변경이 있습니다. 적용하시겠습니까?")) return adApply();
+  return true;
+}
+function adSelect(i) {
+  if (!adAsk()) return;
+  ad.sel = i;
+  ad.draft = null;
+  adRender();
+}
+function adNameError(name, except) {
+  if (!name) return "이름을 입력해 주세요.";
+  if (AE_PRESETS.includes(name)) return `"${name}"은 프리셋 이펙트에 예약된 이름입니다.`;
+  if (adDefs(false).some(([n]) => n === name && n !== except)) return `"${name}"이라는 이름은 이미 존재합니다.`;
+  return "";
+}
+function adApply() {
+  const it = adItems()[ad.sel];
+  const dr = ad.draft;
+  const name = dr.name.trim();
+  const err = adNameError(name, it.name);
+  if (err) {
+    alert(err);
+    return false;
+  }
+  const before = snapshot();
+  const arr = adDefs(true);
+  const i = arr.findIndex(([n]) => n === it.name);
+  const v = Object.fromEntries(Object.entries(dr.v).filter(([p]) => (AE_TYPES[dr.type] ?? []).some(([q]) => q === p)));
+  arr[i] = [name, Object.keys(v).length ? { type: dr.type, v: sortedV(v) } : { type: dr.type }];
+  if (name !== it.name) adRenameUses(it.name, name);
+  markCam(adKey());
+  commit(before);
+  ad.draft = null;
+  adRender();
+  return true;
+}
+// a renamed effect keeps the notes / points that use it
+function adRenameUses(from, to) {
+  const keys = ad.kind === "fx" ? ["ae_fx", "ae_fx_param"] : ["ae_laser", "ae_laser_param"];
+  for (const k of keys) {
+    const o = camGet(k, false);
+    if (o && from in o) {
+      o[to] = o[from];
+      delete o[from];
+      markCam(k);
+    }
+  }
+}
 $("aeDefBtn").onclick = () => {
   $("menu").classList.add("hidden");
-  const kindAns = prompt("오디오 이펙트 정의 (FX / LASER)", "FX");
-  if (kindAns === null) return;
-  const kind = kindAns.trim().toLowerCase() === "laser" ? "laser" : "fx";
-  const key = kind === "fx" ? "ae_fx_def" : "ae_laser_def";
-  const defs = camGet(key, false);
-  const list = Array.isArray(defs) ? defs : Object.entries(defs ?? {});
-  const name = prompt(`이름:\n${list.map((d) => d[0]).join(", ")}`, "");
-  if (!name || !name.trim()) return;
-  if (AE_PRESETS.includes(name.trim())) return toast(`"${name.trim()}"은 프리셋 이펙트에 예약된 이름입니다.`);
-  const cur = list.find((d) => d[0] === name.trim());
-  const curText = cur ? [cur[1].type, ...Object.entries(cur[1].v ?? {}).map(([k, v]) => `${k}=${v}`)].join(" ") : "";
-  const ans = prompt(`종류: 이펙트 파라미터\n${AE_PRESETS.join(", ")}`, curText || "retrigger");
-  if (ans === null) return;
+  finishActive();
+  ad.sel = 0;
+  ad.draft = null;
+  adRender();
+  $("aedef").classList.remove("hidden");
+};
+for (const [id, kind] of [["adTabFx", "fx"], ["adTabLaser", "laser"]])
+  $(id).onclick = () => {
+    if (ad.kind === kind || !adAsk()) return;
+    ad.kind = kind;
+    ad.sel = 0;
+    ad.draft = null;
+    adRender();
+  };
+$("adName").oninput = () => {
+  ad.draft.name = $("adName").value;
+  adDirtyUi();
+};
+$("adType").onchange = () => {
+  ad.draft.type = $("adType").value;
+  adRender();
+};
+$("adRevert").onclick = () => {
+  ad.draft = null;
+  adRender();
+};
+$("adApply").onclick = () => adApply();
+$("adClose").onclick = () => {
+  if (!adAsk()) return;
+  $("aedef").classList.add("hidden");
+  draw();
+};
+$("adAdd").onclick = () => {
+  if (!adAsk()) return;
+  adTypeOptions($("adNewType"));
+  $("adNewName").value = "";
+  $("adNew").classList.remove("hidden");
+};
+$("adNewCancel").onclick = () => $("adNew").classList.add("hidden");
+$("adNewOk").onclick = () => {
+  const name = $("adNewName").value.trim();
+  const err = adNameError(name);
+  if (err) return alert(err);
   const before = snapshot();
-  let arr = camGet(key, true);
-  if (!Array.isArray(arr)) {
-    arr = Object.entries(arr);
-    setObjPath(doc.obj, CAM_PATH[key], arr);
-  }
-  const i = arr.findIndex((d) => d[0] === name.trim());
-  if (!ans.trim()) {
-    if (i >= 0) arr.splice(i, 1);
-  } else {
-    const [type, ...kv] = ans.trim().split(/\s+/);
-    const v = Object.fromEntries(kv.map((t) => t.split("=")).filter((p) => p.length === 2));
-    const def = [name.trim(), Object.keys(v).length ? { type, v } : { type }];
-    if (i >= 0) arr[i] = def;
-    else arr.push(def);
-  }
-  markCam(key);
+  adDefs(true).push([name, { type: $("adNewType").value }]);
+  markCam(adKey());
   commit(before);
+  $("adNew").classList.add("hidden");
+  ad.sel = adItems().length - 1;
+  ad.draft = null;
+  adRender();
+};
+$("adDel").onclick = () => {
+  const it = adItems()[ad.sel];
+  if (it.preset) return;
+  const before = snapshot();
+  const arr = adDefs(true);
+  arr.splice(arr.findIndex(([n]) => n === it.name), 1);
+  markCam(adKey());
+  commit(before);
+  ad.sel = Math.max(0, ad.sel - 1);
+  ad.draft = null;
+  adRender();
+};
+// 텍스트로 편집: both tabs as ksh lines, e.g. "#define_fx LR type=Retrigger;rate=100%;mix=0%>85%"
+function adToText() {
+  const lines = [];
+  for (const [kind, tag] of [["fx", "#define_fx"], ["laser", "#define_filter"]]) {
+    const saved = ad.kind;
+    ad.kind = kind;
+    for (const [name, d] of adDefs(false)) {
+      // KSE writes the params in the order of the effect's parameter list
+      const order = (AE_TYPES[d?.type] ?? []).map(([q]) => q);
+      const ps = Object.entries(d?.v ?? {})
+        .sort((x, y) => (order.indexOf(x[0]) + 1 || 99) - (order.indexOf(y[0]) + 1 || 99))
+        .map(([p, v]) => `${KSH_PARAM[p] ?? p}=${v}`);
+      lines.push(`${tag} ${name} ${[`type=${KSH_TYPE[d?.type] ?? d?.type}`, ...ps].join(";")}`);
+    }
+    ad.kind = saved;
+  }
+  return lines.join("\n");
+}
+$("adText").onclick = () => {
+  if (!adAsk()) return;
+  $("adTextArea").value = adToText();
+  $("adTextBox").classList.remove("hidden");
+};
+$("adTextCancel").onclick = () => $("adTextBox").classList.add("hidden");
+$("adTextOk").onclick = () => {
+  const out = { fx: [], laser: [] };
+  for (const raw of $("adTextArea").value.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^#define_(fx|filter)\s+(\S+)\s+(.*)$/);
+    if (!m) return alert(line);
+    const v = {};
+    let type = "";
+    for (const kv of m[3].split(";")) {
+      const j = kv.indexOf("=");
+      if (j < 0) continue;
+      const k = kv.slice(0, j).trim();
+      const val = kv.slice(j + 1).trim();
+      if (k === "type") type = KSH_TYPE_R[val] ?? val;
+      else v[KSH_PARAM_R[k] ?? k] = val;
+    }
+    if (!AE_TYPES[type]) return alert(line);
+    out[m[1] === "fx" ? "fx" : "laser"].push([m[2], Object.keys(v).length ? { type, v: sortedV(v) } : { type }]);
+  }
+  const before = snapshot();
+  for (const kind of ["fx", "laser"]) {
+    const key = kind === "fx" ? "ae_fx_def" : "ae_laser_def";
+    if (!out[kind].length && !camGet(key, false)) continue;
+    setObjPath(doc.obj, CAM_PATH[key], out[kind]);
+    markCam(key);
+  }
+  commit(before);
+  $("adTextBox").classList.add("hidden");
+  ad.draft = null;
+  adRender();
 };
 // 오디오 이펙트 종류: FX = tap a long FX note (audio_effect.fx.long_event), LASER = tap a height
 // (audio_effect.laser.pulse_event). Answer an effect name (preset or one defined in the chart); empty removes.

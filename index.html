@@ -160,6 +160,49 @@
         <button id="undoBtn" class="tool icon" aria-label="실행 취소">↶</button>
         <button id="menuBtn" class="tool icon" aria-label="메뉴">≡</button>
       </nav>
+      <!-- 오디오 이펙트 정의 (K-Shoot Editor dialog) -->
+      <div id="aedef" class="sheet aedef hidden">
+        <div class="adtop">
+          <button id="adTabFx" class="on">FX</button>
+          <button id="adTabLaser">LASER</button>
+          <button id="adText">텍스트로 편집...</button>
+        </div>
+        <div id="adList" class="adlist"></div>
+        <div class="adbtns">
+          <button id="adAdd">+ 커스텀 이펙트 추가</button>
+          <button id="adDel">- 커스텀 이펙트 삭제</button>
+        </div>
+        <h3>이펙트 파라미터</h3>
+        <div class="adform">
+          <span>이름:</span><input id="adName" />
+          <span>종류:</span><select id="adType"></select>
+        </div>
+        <div id="adParams" class="adparams"></div>
+        <div class="adbtns">
+          <button id="adRevert">변경 되돌리기</button>
+          <button id="adApply">변경 적용</button>
+        </div>
+        <button id="adClose" class="ghost">닫기</button>
+      </div>
+      <div id="adTextBox" class="sheet aedef hidden">
+        <h3>오디오 이펙트 정의 편집</h3>
+        <textarea id="adTextArea" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="adbtns">
+          <button id="adTextOk">확인</button>
+          <button id="adTextCancel">취소</button>
+        </div>
+      </div>
+      <div id="adNew" class="sheet aedef hidden">
+        <h3>이펙트 정의 추가</h3>
+        <div class="adform">
+          <span>이름:</span><input id="adNewName" />
+          <span>종류:</span><select id="adNewType"></select>
+        </div>
+        <div class="adbtns">
+          <button id="adNewOk">확인</button>
+          <button id="adNewCancel">취소</button>
+        </div>
+      </div>
       <div id="layers" class="sheet layers hidden">
         <div class="lyhead">
           <button id="lyAll">모두 표시</button>

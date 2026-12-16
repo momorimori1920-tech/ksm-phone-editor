@@ -394,3 +394,84 @@ button,
   background-image: url(../skin/targets.gif);
   background-size: 480px 32px;
 }
+
+/* 오디오 이펙트 정의 */
+.sheet.aedef {
+  max-height: 92vh;
+  overflow-y: auto;
+  z-index: 20;
+}
+.sheet.aedef h3 {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.adtop {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 6px;
+}
+.adtop button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.adlist {
+  max-height: 26vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.adlist div {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.adlist div.sel {
+  background: #0078d7;
+  color: #fff;
+}
+.adbtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.adform {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.adparams {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.adparams input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+.aedef input:not([type]), .aedef select, .aedef textarea {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.aedef input:disabled, .aedef select:disabled {
+  opacity: 0.5;
+}
+#adTextArea {
+  min-height: 50vh;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre;
+}
+.adparams input:not([type]), .adform input, .adform select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
