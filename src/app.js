@@ -24,8 +24,21 @@ let undo = [];
 let redo = [];
 
 // ---------------------------------------------------------------- screens
+let backGuard = false;
+let skipPop = 0; // history.back() calls made by the app itself
+function armBack() {
+  if (backGuard) return;
+  history.pushState({ kedit: "guard" }, "");
+  backGuard = true;
+}
 function show(id) {
   for (const s of ["home", "form", "editor", "store", "meta", "game"]) $(s).classList.toggle("hidden", s !== id);
+  if (id !== "home") armBack();
+  else if (backGuard) {
+    backGuard = false;
+    skipPop++;
+    history.back();
+  }
   if (id === "editor") requestAnimationFrame(resize);
   if (id === "home") refreshResume();
   if (id === "store") refreshStore();
@@ -279,7 +292,7 @@ let pickedAudio = { name: "", seconds: 0 };
 $("audioFile").onchange = (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  pickedAudio = { name: file.name, seconds: 0, url: URL.createObjectURL(file) };
+  pickedAudio = { name: file.name, seconds: 0, url: URL.createObjectURL(file), file };
   $("audioName").textContent = file.name;
   const a = new Audio();
   a.preload = "metadata";
@@ -295,7 +308,7 @@ for (const b of $("fDiff").querySelectorAll("button")) {
   };
 }
 $("formCancel").onclick = () => show("home");
-$("formMake").onclick = () => {
+$("formMake").onclick = async () => {
   const bpm = Number($("fBpm").value.replace(",", "."));
   const level = Math.round(Number($("fLevel").value));
   if (!(bpm > 0)) return toast("BPM을 확인해 주십시오");
@@ -312,6 +325,22 @@ $("formMake").onclick = () => {
   });
   const obj = JSON.parse(text);
   const fileName = `${["lt", "ch", "ex", "in"][difficulty]}.kson`;
+  // a chart made on the phone goes to the 서버 보관함 as a new song (with its audio), so the PC can take it
+  const files = [new File([text], fileName, { type: "application/json" })];
+  if (pickedAudio.file) files.push(pickedAudio.file);
+  $("formMake").disabled = true;
+  try {
+    const sid = await uploadSong(files, (i, n) => toast(`올리는 중 ${i}/${n}`));
+    const song = (await listSongs()).find((x) => x.sid === sid);
+    const file = song?.files.find((f) => f.name === fileName);
+    if (!file) throw new Error("not listed");
+    await openRemote(song, file);
+    return;
+  } catch {
+    toast("올리지 못했습니다");
+  } finally {
+    $("formMake").disabled = false;
+  }
   openDoc({
     text,
     name: fileName,
@@ -1511,7 +1540,10 @@ function stopPlay() {
   if (back !== undefined) view.scroll = back;
   if (game) {
     show("editor");
-    if (history.state?.kedit === "game") history.back();
+    if (history.state?.kedit === "game") {
+      skipPop++;
+      history.back();
+    }
   }
   draw();
 }
@@ -3329,8 +3361,33 @@ window.__kedit = { get doc() { return doc; }, get pick() { return pick; }, view 
 show("home");
 
 // Android back button: leaves 테스트 플레이 (and only that) instead of closing the app page
+// Phone 뒤로가기 (asked for): an open window closes first; on the editor it asks like 처음 화면 does;
+// other screens go back to where they came from. Every screen but 처음 화면 keeps one history entry
+// (the guard) so the back gesture never leaves the app with the work on screen.
 window.addEventListener("popstate", () => {
-  if (player?.game) stopPlay();
+  if (skipPop) {
+    skipPop--;
+    return;
+  }
+  if (player?.game) return stopPlay(); // 테스트 플레이 has its own entry; we are back on the guard
+  backGuard = false;
+  const open = [...document.querySelectorAll(".sheet:not(.hidden)")];
+  if (open.length) {
+    open.at(-1).classList.add("hidden"); // the top one (later in the page)
+    armBack();
+    return;
+  }
+  if (player) {
+    stopPlay();
+    armBack();
+    return;
+  }
+  const screen = ["form", "store", "meta", "editor"].find((id) => !$(id).classList.contains("hidden"));
+  if (screen === "editor") {
+    armBack();
+    leaveEditor("home");
+  } else if (screen === "meta") show("editor");
+  else if (screen) show("home");
 });
 
 // Quick buttons down the left edge of the chart (asked for: menu → find → tap is too slow for these).
