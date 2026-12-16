@@ -932,21 +932,32 @@ function setAbs(sec, pts) {
 // HORIZONTAL width (about one BT lane) with horizontal ends; a 직각 is a thin horizontal bar sitting just
 // after its point, and the part that follows starts from the top of that bar. Each run between 직각 is one
 // polygon (left edge up, right edge down), so curves have no seams.
-function strokeKnob(k, pts, alpha) {
+// One section is painted opaque on a scratch canvas (pieces overlap, so no seam where they meet), then put
+// on the chart with additive blending, as K-Shoot Editor does: on black it is the skin colour itself, and
+// where it crosses lane lines, long notes or the other LASER the colours add up (blue + pink = #c279ff).
+const kcv = document.createElement("canvas");
+const kctx = kcv.getContext("2d");
+function strokeKnob(k, pts) {
   const { laneW } = lanesBox();
   if (view.laserInvert) k = 1 - k;
   const hw = laneW * 0.45; // half of the horizontal width
   const barH = Math.min(laneW * 0.6, 12);
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = KNOB_COLOR[k];
+  if (kcv.width !== canvas.width || kcv.height !== canvas.height) {
+    kcv.width = canvas.width;
+    kcv.height = canvas.height;
+  }
+  kctx.setTransform(1, 0, 0, 1, 0, 0);
+  kctx.clearRect(0, 0, kcv.width, kcv.height);
+  kctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  kctx.fillStyle = KNOB_COLOR[k];
   let run = null;
   const flush = () => {
     if (run && run.length > 1) {
-      ctx.beginPath();
-      run.forEach(([x, y], i) => (i ? ctx.lineTo(x - hw, y) : ctx.moveTo(x - hw, y)));
-      for (let i = run.length - 1; i >= 0; i--) ctx.lineTo(run[i][0] + hw, run[i][1]);
-      ctx.closePath();
-      ctx.fill();
+      kctx.beginPath();
+      run.forEach(([x, y], i) => (i ? kctx.lineTo(x - hw, y) : kctx.moveTo(x - hw, y)));
+      for (let i = run.length - 1; i >= 0; i--) kctx.lineTo(run[i][0] + hw, run[i][1]);
+      kctx.closePath();
+      kctx.fill();
     }
     run = null;
   };
@@ -960,11 +971,12 @@ function strokeKnob(k, pts, alpha) {
     const yb = pulseToY(b.y);
     if (a.y === b.y) {
       flush();
-      ctx.fillRect(Math.min(xa, xb) - hw, ya - barH, Math.abs(xb - xa) + hw * 2, barH);
+      kctx.fillRect(Math.min(xa, xb) - hw, ya - barH, Math.abs(xb - xa) + hw * 2, barH);
       lift = barH;
       continue;
     }
-    const y0 = Math.max(yb, ya - lift);
+    // starts 2px inside the 직각 bar so the two pieces overlap instead of just touching
+    const y0 = Math.max(yb, ya - Math.max(0, lift - 2));
     lift = 0;
     run ??= [[xa, y0]];
     if (a.curve && a.curve[0] !== a.curve[1]) {
@@ -979,7 +991,11 @@ function strokeKnob(k, pts, alpha) {
     } else run.push([xb, yb]);
   }
   flush();
-  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(kcv, 0, 0);
+  ctx.restore();
 }
 
 function paintLasers() {
@@ -990,7 +1006,7 @@ function paintLasers() {
     for (const sec of arr) {
       if (sec.y > top || sectionEnd(sec) < bottom) continue;
       const pts = absPts(sec);
-      strokeKnob(k, pts, side >= 0 && side !== k ? 0.4 : 0.8);
+      strokeKnob(k, pts);
       stamp(SKIN.laserStart[k], kx(pts[0].v, sec.w), pulseToY(pts[0].y) + 10, 2);
       if (side === k) {
         const on = active?.sec === sec;
@@ -1018,7 +1034,7 @@ function paintLasers() {
   }
   if (gesture?.mode === "kdraw" && gesture.kd.end) {
     const { k, start, end } = gesture.kd;
-    strokeKnob(k, [start, end], 0.9);
+    strokeKnob(k, [start, end]);
   }
 }
 
