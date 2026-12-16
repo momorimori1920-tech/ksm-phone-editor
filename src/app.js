@@ -1792,7 +1792,71 @@ $("metaOk").onclick = () => {
 // ---------------------------------------------------------------- 선택 (범위 선택 · 복사 · 잘라내기 · 붙여넣기 · 삭제 · 좌우 반전)
 // Phone: tap = range start (and paste position), tap again lower/higher = range end, long press + drag = range.
 // A range covers BT · FX notes starting in it and LASER sections starting in it.
-let selection = null; // { a, b } pulses
+let selection = null; // { a, b } pulses; kinds = Set from 종류별 모두 선택 (none = notes and LASER)
+const selHas = (k) => !selection?.kinds || selection.kinds.has(k);
+// Chart lines other than notes / LASER that 종류별 모두 선택 can take: key -> shape of its kson value
+//   list: [[y, ...]] · names: {name: [[y, ...]]} · ys: {name: [y]} · params: {name: {param: [[y, v]]}}
+const EXTRA_SHAPE = {
+  rotation_deg: "list", tilt: "list", zoom_top: "list", zoom_bottom: "list", zoom_side: "list", center_split: "list",
+  spin: "names", scroll_speed: "list", stop: "list", ae_laser: "ys", ae_laser_gain: "list", ae_laser_param: "params",
+  ae_fx_param: "params", slam_type: "ys", slam_vol: "list", comment: "list",
+};
+const BEAT_KEYS = { scroll_speed: true, stop: true };
+function extraRoot(key, create) {
+  if (BEAT_KEYS[key]) {
+    const b = (doc.obj.beat ??= {});
+    if (!b[key] && create) b[key] = [];
+    return b[key] ?? null;
+  }
+  return camGet(key, create);
+}
+function extraDirty(key) {
+  if (BEAT_KEYS[key]) doc.beatDirty = true;
+  else markCam(key);
+}
+const itemY = (it) => (Array.isArray(it) ? it[0] : it);
+const withY = (it, y) => (Array.isArray(it) ? [y, ...it.slice(1)] : y);
+// every [sub, list] in a value: sub = names leading to the list
+function extraLists(key, root) {
+  if (!root) return [];
+  const shape = EXTRA_SHAPE[key];
+  if (shape === "list") return [[[], root]];
+  if (shape === "names" || shape === "ys") return Object.entries(root).map(([n, l]) => [[n], l]);
+  return Object.entries(root).flatMap(([n, ps]) => Object.entries(ps).map(([q, l]) => [[n, q], l]));
+}
+function extraTake(key, pred, remove) {
+  const root = extraRoot(key, false);
+  const out = [];
+  for (const [sub, list] of extraLists(key, root)) {
+    for (let i = list.length - 1; i >= 0; i--)
+      if (pred(itemY(list[i]))) {
+        out.push({ key, sub, item: JSON.parse(JSON.stringify(list[i])) });
+        if (remove) list.splice(i, 1);
+      }
+  }
+  if (remove && out.length) {
+    // drop names / params left empty
+    if (EXTRA_SHAPE[key] !== "list")
+      for (const [n, v] of Object.entries(root)) {
+        if (EXTRA_SHAPE[key] === "params") {
+          for (const [q, l] of Object.entries(v)) if (!l.length) delete v[q];
+          if (!Object.keys(v).length) delete root[n];
+        } else if (!v.length) delete root[n];
+      }
+    extraDirty(key);
+  }
+  return out;
+}
+function extraPut({ key, sub, item }, y) {
+  let o = extraRoot(key, true);
+  for (let i = 0; i < sub.length; i++) o = o[sub[i]] ??= i === sub.length - 1 ? [] : {};
+  const same = o.findIndex((it) => itemY(it) === y);
+  if (same >= 0) o.splice(same, 1);
+  o.push(withY(item, y));
+  o.sort((a, b) => itemY(a) - itemY(b));
+  extraDirty(key);
+}
+const selExtraKeys = () => (selection?.kinds ? [...selection.kinds].filter((k) => EXTRA_SHAPE[k]) : []);
 let clipboard = null; // { len, notes: {bt, fx}, lasers } relative to 0
 function tapSelect(y) {
   const p = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
@@ -1805,20 +1869,24 @@ function tapSelect(y) {
 const inSel = (y) => y >= selection.a && y < selection.b;
 function copySel() {
   const rel = (n) => ({ y: n.y - selection.a, l: n.l });
+  const nt = selHas("notes");
+  const ls = selHas("lasers");
   clipboard = {
     len: selection.b - selection.a,
     notes: {
-      bt: doc.notes.bt.map((lane) => lane.filter((n) => inSel(n.y)).map(rel)),
-      fx: doc.notes.fx.map((lane) => lane.filter((n) => inSel(n.y)).map(rel)),
+      bt: doc.notes.bt.map((lane) => (nt ? lane.filter((n) => inSel(n.y)).map(rel) : [])),
+      fx: doc.notes.fx.map((lane) => (nt ? lane.filter((n) => inSel(n.y)).map(rel) : [])),
     },
     lasers: doc.lasers.map((side) =>
-      side.filter((sec) => inSel(sec.y)).map((sec) => ({ y: sec.y - selection.a, w: sec.w, pts: JSON.parse(JSON.stringify(sec.pts)) })),
+      ls ? side.filter((sec) => inSel(sec.y)).map((sec) => ({ y: sec.y - selection.a, w: sec.w, pts: JSON.parse(JSON.stringify(sec.pts)) })) : [],
     ),
+    extra: selExtraKeys().flatMap((k) => extraTake(k, inSel, false).map((e) => ({ ...e, y: itemY(e.item) - selection.a }))),
   };
 }
 function deleteSel() {
-  for (const kind of ["bt", "fx"]) doc.notes[kind] = doc.notes[kind].map((lane) => lane.filter((n) => !inSel(n.y)));
-  doc.lasers = doc.lasers.map((side) => side.filter((sec) => !inSel(sec.y)));
+  if (selHas("notes")) for (const kind of ["bt", "fx"]) doc.notes[kind] = doc.notes[kind].map((lane) => lane.filter((n) => !inSel(n.y)));
+  if (selHas("lasers")) doc.lasers = doc.lasers.map((side) => side.filter((sec) => !inSel(sec.y)));
+  for (const k of selExtraKeys()) extraTake(k, inSel, true);
   active = null;
 }
 function pasteAt(at) {
@@ -1846,6 +1914,7 @@ function pasteAt(at) {
     }
     doc.lasers[k].sort((a, b) => a.y - b.y);
   });
+  for (const e of clipboard.extra ?? []) extraPut(e, at + e.y);
   if (skipped) toast("겹칩니다");
 }
 $("sCopy").onclick = () => {
@@ -1868,20 +1937,68 @@ $("sPaste").onclick = () => {
   if (!clipboard || !selection) return;
   const before = snapshot();
   pasteAt(selection.a);
-  selection = { a: selection.a, b: selection.a + clipboard.len };
+  selection = { ...selection, a: selection.a, b: selection.a + clipboard.len };
   commit(before);
   refreshKbar();
 };
+// ---------------------------------------------------------------- 종류별 모두 선택 (KSE SelectAllDialog groups and names)
+const SEL_TYPES = [
+  ["노트/LASER", [["notes", "BT/FX 노트"], ["lasers", "LASER"]]],
+  ["그래프/카메라", [["rotation_deg", "회전 각도"], ["tilt", "기울기 이펙트"], ["zoom_top", "레인 확대(상단)"], ["zoom_bottom", "레인 확대(하단)"], ["zoom_side", "레인 좌우 이동"], ["center_split", "레인 중앙 분리"], ["spin", "회전 이펙트 (회전/반회전/용수철 이펙트)"], ["scroll_speed", "채보 속도"], ["stop", "화면 정지"]]],
+  ["오디오 이펙트", [["ae_laser", "LASER 오디오 이펙트 종류"], ["ae_laser_gain", "LASER 오디오 이펙트 강도"], ["ae_laser_param", "LASER 오디오 이펙트 파라미터 변경"], ["ae_fx_param", "FX 오디오 이펙트 파라미터 변경"], ["slam_type", "직각음 종류"], ["slam_vol", "직각음 볼륨"]]],
+  ["기타", [["comment", "주석"]]],
+];
+let selTypeChecked = new Set(["notes", "lasers"]);
+function renderSelType() {
+  const box = $("stList");
+  box.replaceChildren();
+  for (const [group, items] of SEL_TYPES) {
+    box.append(Object.assign(document.createElement("h3"), { textContent: group }));
+    for (const [key, name] of items) {
+      const row = document.createElement("label");
+      row.className = "lyrow st";
+      const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: selTypeChecked.has(key) });
+      cb.onchange = () => (cb.checked ? selTypeChecked.add(key) : selTypeChecked.delete(key));
+      row.append(cb, Object.assign(document.createElement("span"), { textContent: name }));
+      box.append(row);
+    }
+  }
+}
+$("selTypeBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  renderSelType();
+  $("selType").classList.remove("hidden");
+};
+$("stAll").onclick = () => {
+  selTypeChecked = new Set(SEL_TYPES.flatMap(([, items]) => items.map(([k]) => k)));
+  renderSelType();
+};
+$("stNone").onclick = () => {
+  selTypeChecked.clear();
+  renderSelType();
+};
+$("stCancel").onclick = () => $("selType").classList.add("hidden");
+$("stOk").onclick = () => {
+  $("selType").classList.add("hidden");
+  if (!selTypeChecked.size) return;
+  document.querySelector('.tool[data-tool="select"]').click();
+  selection = { a: 0, b: chartEnd(), kinds: new Set(selTypeChecked) };
+  refreshKbar();
+  draw();
+};
+
 $("sMirror").onclick = () => {
   const before = snapshot();
   const take = (lane) => lane.filter((n) => inSel(n.y));
   const keep = (lane) => lane.filter((n) => !inSel(n.y));
   const bt = doc.notes.bt.map(take);
   const fx = doc.notes.fx.map(take);
-  doc.notes.bt = doc.notes.bt.map((lane, i) => [...keep(lane), ...bt[3 - i]].sort((a, b) => a.y - b.y));
-  doc.notes.fx = doc.notes.fx.map((lane, i) => [...keep(lane), ...fx[1 - i]].sort((a, b) => a.y - b.y));
-  const ls = doc.lasers.map((side) => side.filter((sec) => inSel(sec.y)));
-  doc.lasers = doc.lasers.map((side, k) =>
+  if (selHas("notes")) {
+    doc.notes.bt = doc.notes.bt.map((lane, i) => [...keep(lane), ...bt[3 - i]].sort((a, b) => a.y - b.y));
+    doc.notes.fx = doc.notes.fx.map((lane, i) => [...keep(lane), ...fx[1 - i]].sort((a, b) => a.y - b.y));
+  }
+  const ls = doc.lasers.map((side) => side.filter((sec) => selHas("lasers") && inSel(sec.y)));
+  if (selHas("lasers")) doc.lasers = doc.lasers.map((side, k) =>
     [
       ...side.filter((sec) => !inSel(sec.y)),
       ...ls[1 - k].map((sec) => {
@@ -1918,15 +2035,15 @@ function moveSel(dir) {
   const b2 = selection.b + step;
   const inNew = (y) => y >= a2 && y < b2;
   const pure =
-    ["bt", "fx"].every((kind) => doc.notes[kind].every((lane) => !lane.some((n) => inNew(n.y)))) &&
-    doc.lasers.every((side) => !side.some((sec) => inNew(sec.y)));
+    (!selHas("notes") || ["bt", "fx"].every((kind) => doc.notes[kind].every((lane) => !lane.some((n) => inNew(n.y))))) &&
+    (!selHas("lasers") || doc.lasers.every((side) => !side.some((sec) => inNew(sec.y))));
   if (!notesFit || !lasersFit || !pure) {
     restore(before);
     clipboard = keepClip;
     return toast("겹칩니다");
   }
   pasteAt(selection.a + step);
-  selection = { a: selection.a + step, b: selection.b + step };
+  selection = { ...selection, a: selection.a + step, b: selection.b + step };
   clipboard = keepClip;
   commit(before);
   refreshKbar();

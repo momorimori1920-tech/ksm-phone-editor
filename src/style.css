@@ -475,3 +475,12 @@ button,
   min-width: 0;
   box-sizing: border-box;
 }
+.lyrow.st {
+  grid-template-columns: 44px 1fr;
+}
+#stList h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
