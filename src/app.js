@@ -581,7 +581,8 @@ function paint() {
     }
     else stretch(SKIN.btLong, left + i * laneW + 3, y1, laneW - 5, y0 - y1);
   };
-  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
+  for (const kind of ["fx", "bt"])
+    if (shown(kind === "fx" ? "longFx" : "longBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
   ctx.globalCompositeOperation = "lighter";
 
   // grid
@@ -637,7 +638,8 @@ function paint() {
     stretch(kind === "fx" ? SKIN.fxChip : SKIN.btChip, x0, Math.round(y0) - h, w, h);
   };
   paintLasers();
-  for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
+  for (const kind of ["fx", "bt"])
+    if (shown(kind === "fx" ? "chipFx" : "chipBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
 
   // drag preview of a long note
   if (gesture?.mode === "long" && gesture.note) {
@@ -649,13 +651,13 @@ function paint() {
     ctx.strokeRect(x, pulseToY(note.y + note.l), w, Math.max(CHIP, pulseToY(note.y) - pulseToY(note.y + note.l)));
   }
 
-  paintBpm(left, right);
+  if (shown("bpm")) paintBpm(left, right);
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
   paintCamera(left, right);
-  paintComments(left);
+  if (shown("comment")) paintComments(left);
   paintSlamMarks(left, right);
-  if (view.tool === "fxse" || view.tool === "fx") paintFxSe(left, laneW);
+  if ((view.tool === "fxse" || view.tool === "fx") && shown("chipFx")) paintFxSe(left, laneW);
   paintAe(left, right, laneW);
 
   // judge line at the bottom
@@ -1064,6 +1066,7 @@ function paintLasers() {
   const bottom = yToPulse(H + 20);
   const side = knobSide();
   doc.lasers.forEach((arr, k) => {
+    if (!shown(k === 0 ? "laserL" : "laserR")) return;
     for (const sec of arr) {
       if (sec.y > top || sectionEnd(sec) < bottom) continue;
       const pts = absPts(sec);
@@ -1585,6 +1588,74 @@ $("zoomResetBtn").onclick = () => {
   persist();
   draw();
 };
+// ---------------------------------------------------------------- 레이어 (as K-Shoot Editor's layer panel)
+// [key, name, icon cell in targets.gif]; order and names as KSE. Hidden keys are kept on this device.
+const LAYERS = [
+  ["bpm", "BPM / 박자", 0], ["chipBt", "칩 BT 노트", 1], ["longBt", "롱 BT 노트", 2], ["chipFx", "칩 FX 노트", 3],
+  ["longFx", "롱 FX 노트", 4], ["laserL", "왼쪽(파랑) LASER", 5], ["laserR", "오른쪽(빨강) LASER", 6],
+  ["laserAe", "LASER 오디오 이펙트 종류", 7], ["laserGain", "LASER 오디오 이펙트 강도", 7], ["slamVol", "직각음 볼륨", 8],
+  ["slamType", "직각음 종류", 8], ["spin", "회전 이펙트", 9], ["tilt", "기울기 이펙트", 10], ["rotation", "회전 각도", 10],
+  ["zoomTop", "레인 확대(상단)", 11], ["zoomBottom", "레인 확대(하단)", 12], ["zoomSide", "레인 좌우 이동", 13],
+  ["centerSplit", "레인 중앙 분리", 13], ["stop", "화면 정지", 14], ["speed", "채보 속도", 0],
+  ["fxAeParam", "FX 오디오 이펙트 파라미터 변경", 4], ["laserAeParam", "LASER 오디오 이펙트 파라미터 변경", 7], ["comment", "주석", 0],
+];
+const LAYER_STORE = "kedit-layers-hidden";
+let hiddenLayers = new Set();
+try {
+  hiddenLayers = new Set(JSON.parse(localStorage.getItem(LAYER_STORE) || "[]"));
+} catch {}
+const shown = (key) => !hiddenLayers.has(key);
+let layerSel = LAYERS[0][0];
+function saveLayers() {
+  try {
+    localStorage.setItem(LAYER_STORE, JSON.stringify([...hiddenLayers]));
+  } catch {}
+  renderLayers();
+  draw();
+}
+function renderLayers() {
+  const box = $("lyList");
+  box.replaceChildren();
+  for (const [key, name, icon] of LAYERS) {
+    const row = document.createElement("label");
+    row.className = `lyrow${key === layerSel ? " sel" : ""}`;
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = shown(key);
+    cb.onchange = () => {
+      if (cb.checked) hiddenLayers.delete(key);
+      else hiddenLayers.add(key);
+      saveLayers();
+    };
+    const ic = document.createElement("span");
+    ic.className = "ico";
+    ic.style.backgroundPosition = `${-32 * icon}px 0`;
+    const tx = document.createElement("span");
+    tx.textContent = name;
+    tx.onclick = (e) => {
+      e.preventDefault();
+      layerSel = key;
+      renderLayers();
+    };
+    row.append(cb, ic, tx);
+    box.append(row);
+  }
+}
+$("layerBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  renderLayers();
+  $("layers").classList.remove("hidden");
+};
+$("lyClose").onclick = () => $("layers").classList.add("hidden");
+$("lyAll").onclick = () => {
+  hiddenLayers.clear();
+  saveLayers();
+};
+$("lySolo").onclick = () => {
+  hiddenLayers = new Set(LAYERS.map(([k]) => k).filter((k) => k !== layerSel));
+  saveLayers();
+};
+
 $("laserInvertBtn").onclick = () => {
   view.laserInvert = !view.laserInvert;
   $("laserInvertBtn").classList.toggle("on", view.laserInvert);
@@ -1985,7 +2056,7 @@ function paintStopsAndSpeed(left, right) {
   const on = view.tool === "stop";
   const stops = [...(b.stop ?? [])];
   if (gesture?.mode === "stopdrag") stops.push([gesture.stop.y, gesture.stop.l]);
-  for (const [y, l] of stops) {
+  for (const [y, l] of shown("stop") ? stops : []) {
     const y0 = pulseToY(y);
     const y1 = pulseToY(y + l);
     if (y0 < -30 || y1 > H + 30) continue;
@@ -1997,7 +2068,7 @@ function paintStopsAndSpeed(left, right) {
   ctx.font = "bold 10px system-ui";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  for (const [y, v] of Array.isArray(b.scroll_speed) ? b.scroll_speed : []) {
+  for (const [y, v] of shown("speed") && Array.isArray(b.scroll_speed) ? b.scroll_speed : []) {
     const sy = pulseToY(y);
     if (sy < -20 || sy > H + 20) continue;
     ctx.fillStyle = view.tool === "speed" ? "#5fd7ff" : "rgba(95,215,255,0.6)";
@@ -2229,6 +2300,8 @@ function fxLongParts(lane, n) {
 }
 function paintAe(left, right, laneW) {
   if (view.tool !== "ae") return;
+  const AE_LAYER = { ae_fx: "longFx", ae_laser: "laserAe", ae_fx_param: "fxAeParam", ae_laser_param: "laserAeParam" };
+  if (!shown(AE_LAYER[$("aeParam").value] ?? "laserAe")) return;
   ctx.font = "bold 10px system-ui";
   ctx.fillStyle = "#ffe08a";
   if ($("aeParam").value === "ae_fx") {
@@ -2378,6 +2451,7 @@ function paintSlamMarks(left, right) {
     ctx.fillRect(left, Math.round(sy), right - left, 1);
     ctx.fillText(label, right - 2, sy + 1);
   };
+  if (!shown($("slamParam").value === "slam_vol" ? "slamVol" : "slamType")) return;
   if ($("slamParam").value === "slam_vol") for (const [y, v] of camGet("slam_vol", false) ?? []) mark(y, `${Math.round(v * 100)}%`);
   else for (const [name, ys] of Object.entries(camGet("slam_type", false) ?? {})) for (const y of ys) mark(y, name);
 }
@@ -2469,6 +2543,8 @@ function camAt(key, pulse) {
 function paintCamera(left, right) {
   if (view.tool !== "camera") return;
   const key = $("camParam").value;
+  const CAM_LAYER = { rotation_deg: "rotation", zoom_top: "zoomTop", zoom_bottom: "zoomBottom", zoom_side: "zoomSide", center_split: "centerSplit", tilt: "tilt", spin: "spin" };
+  if (!shown(CAM_LAYER[key] ?? key)) return;
   ctx.font = "bold 10px system-ui";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";

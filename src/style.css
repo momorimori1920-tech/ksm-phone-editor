@@ -359,3 +359,38 @@ button,
 .sbar button {
   font-size: 12px;
 }
+
+/* 레이어 (K-Shoot Editor layer panel): 체크 | 그림 | 이름 */
+.sheet.layers {
+  max-height: 80vh;
+}
+.lyhead {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lylist {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.lyrow {
+  display: grid;
+  grid-template-columns: 44px 32px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 4px;
+}
+.lyrow.sel {
+  background: #0078d7;
+}
+.lyrow input {
+  width: 22px;
+  height: 22px;
+  margin: 0 auto;
+}
+.lyrow .ico {
+  background-image: url(../skin/targets.gif);
+  background-size: 480px 32px;
+}

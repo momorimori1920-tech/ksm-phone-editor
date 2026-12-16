@@ -160,6 +160,14 @@
         <button id="undoBtn" class="tool icon" aria-label="실행 취소">↶</button>
         <button id="menuBtn" class="tool icon" aria-label="메뉴">≡</button>
       </nav>
+      <div id="layers" class="sheet layers hidden">
+        <div class="lyhead">
+          <button id="lyAll">모두 표시</button>
+          <button id="lySolo">단독 표시</button>
+        </div>
+        <div id="lyList" class="lylist"></div>
+        <button id="lyClose" class="ghost">닫기</button>
+      </div>
       <div id="menu" class="sheet menu hidden">
         <h3>파일</h3>
         <button id="metaBtn">채보 설정</button>
@@ -182,6 +190,7 @@
         <h3>보기</h3>
         <button id="zoomResetBtn">줌 초기화</button>
         <button id="laserInvertBtn">LASER 색상 반전</button>
+        <button id="layerBtn">레이어</button>
         <h3>재생</h3>
         <button id="playBtn">재생</button>
         <button id="testPlayBtn">테스트 플레이</button>
