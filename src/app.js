@@ -13,7 +13,13 @@ const MOVE_PX = 10;
 let doc = null; // { text, obj, notes, name, audioName, durationPulses, remote?: { sid, name } }
 const view = { scroll: 0, zoom: 0.25, grid: 16, tool: "bt", kgrid: 5 }; // scroll: pulse at the judge line; zoom: px per pulse
 let active = null; // knob section being drawn: { side, sec }
-const KGRIDS = [5, 9, 51];
+// LASER position grids: 5 · 9 · 쩜25 · 51칸. 쩜25 = the "x.5" positions charters use: on a wide (레인 이탈)
+// LASER 2.5, 7.5 … 97.5 (+ 0, 100); on a normal one the same screen positions, 5, 15 … 95 (+ 0, 100).
+const KGRIDS = [5, 9, "q25", 51];
+const Q25 = {
+  1: [0, ...Array.from({ length: 10 }, (_, i) => 0.05 + i * 0.1), 1],
+  2: [0, ...Array.from({ length: 20 }, (_, i) => 0.025 + i * 0.05), 1],
+};
 let undo = [];
 let redo = [];
 
@@ -422,6 +428,8 @@ function chartEnd() {
 }
 
 function resize() {
+  const tb = document.querySelector("#editor .toolbar");
+  if (tb) $("editor").style.setProperty("--toolbar-h", `${tb.offsetHeight}px`);
   dpr = window.devicePixelRatio || 1;
   const r = canvas.getBoundingClientRect();
   W = r.width;
@@ -907,8 +915,13 @@ const kx = (v, w) => {
 };
 function vAt(x, w) {
   const g = knobGeom(w);
-  const n = view.kgrid - 1;
   const v = Math.min(1, Math.max(0, (x - g.x0) / g.width));
+  if (view.kgrid === "q25") {
+    const list = Q25[w === 2 ? 2 : 1];
+    const best = list.reduce((m, c) => (Math.abs(c - v) < Math.abs(m - v) ? c : m), list[0]);
+    return Math.round(best * 1000) / 1000;
+  }
+  const n = view.kgrid - 1;
   return Math.round(v * n) / n;
 }
 const absPts = (sec) => sec.pts.map((p) => ({ y: sec.y + p.ry, v: p.v, w: sec.w, curve: p.curve }));
@@ -922,12 +935,41 @@ function setAbs(sec, pts) {
   sec.dirty = true;
 }
 
+// A run of LASER points (time strictly increasing) is stroked as one line: the same thickness at every
+// angle, corners mitred (bevelled when too sharp, so nothing sticks out far), ends never past the point.
+function strokeRun(run, hw) {
+  const n = run.length;
+  if (n < 2) return;
+  // butt ends (never past the end point) clipped to the run's own height: steep lines end flat like
+  // K-Shoot Editor, shallow lines do not grow a long horizontal tip
+  const path = run;
+  const y0 = Math.min(run[0][1], run[n - 1][1]);
+  const y1 = Math.max(run[0][1], run[n - 1][1]);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-1e4, y0, 2e4, y1 - y0);
+  ctx.clip();
+  ctx.lineWidth = hw * 2;
+  ctx.lineJoin = "miter";
+  ctx.miterLimit = 2;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.restore();
+}
+
 function strokeKnob(k, pts, alpha) {
   const { laneW } = lanesBox();
   if (view.laserInvert) k = 1 - k;
   const hw = Math.max(4, laneW * 0.45) / 2;
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = KNOB_COLOR[k];
+  ctx.fillStyle = ctx.strokeStyle = KNOB_COLOR[k];
+  let run = null;
+  const flush = () => {
+    if (run) strokeRun(run, hw);
+    run = null;
+  };
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -935,35 +977,25 @@ function strokeKnob(k, pts, alpha) {
     const xb = kx(b.v, b.w);
     const ya = pulseToY(a.y);
     const yb = pulseToY(b.y);
-    ctx.beginPath();
     if (a.y === b.y) {
       // 직각: a horizontal bar
-      ctx.rect(Math.min(xa, xb) - hw, ya - hw, Math.abs(xb - xa) + hw * 2, hw * 2);
-    } else if (a.curve && !(a.curve[0] === a.curve[1])) {
-      // kson curve: quadratic Bezier, control point at (a, b) of the segment's time and value span
+      flush();
+      ctx.fillRect(Math.min(xa, xb) - hw, ya - hw, Math.abs(xb - xa) + hw * 2, hw * 2);
+      continue;
+    }
+    run ??= [[xa, ya]];
+    if (a.curve && a.curve[0] !== a.curve[1]) {
       const [ca, cb] = a.curve;
       const cy = ya + (yb - ya) * ca;
       const cx = xa + (xb - xa) * cb;
-      const n = 20;
-      const pts2 = [];
-      for (let j = 0; j <= n; j++) {
-        const t = j / n;
+      for (let j = 1; j <= 20; j++) {
+        const t = j / 20;
         const u = 1 - t;
-        pts2.push([u * u * xa + 2 * u * t * cx + t * t * xb, u * u * ya + 2 * u * t * cy + t * t * yb]);
+        run.push([u * u * xa + 2 * u * t * cx + t * t * xb, u * u * ya + 2 * u * t * cy + t * t * yb]);
       }
-      ctx.moveTo(pts2[0][0] - hw, pts2[0][1]);
-      for (const [px, py] of pts2) ctx.lineTo(px - hw, py);
-      for (const [px, py] of pts2.reverse()) ctx.lineTo(px + hw, py);
-      ctx.closePath();
-    } else {
-      ctx.moveTo(xa - hw, ya);
-      ctx.lineTo(xa + hw, ya);
-      ctx.lineTo(xb + hw, yb);
-      ctx.lineTo(xb - hw, yb);
-      ctx.closePath();
-    }
-    ctx.fill();
+    } else run.push([xb, yb]);
   }
+  flush();
   ctx.globalAlpha = 1;
 }
 
@@ -1202,13 +1234,11 @@ function refreshKbar() {
   $("slamParam").classList.toggle("hidden", view.tool !== "slam");
   if ($("tbar").classList.contains("hidden") === Boolean(menuTool)) {
     $("tbar").classList.toggle("hidden", !menuTool);
-    if (doc) requestAnimationFrame(resize);
   }
   if (menuTool) $("tbarName").textContent = menuTool;
   const sel = view.tool === "select";
   if ($("sbar").classList.contains("hidden") === sel) {
     $("sbar").classList.toggle("hidden", !sel);
-    if (doc) requestAnimationFrame(resize);
   }
   if (!sel) selection = null;
   $("sCopy").disabled = $("sCut").disabled = $("sDel").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sBlank").disabled = $("sCutTime").disabled = $("sUp").disabled = $("sDown").disabled =
@@ -1217,12 +1247,11 @@ function refreshKbar() {
   const knob = knobSide() >= 0;
   if ($("kbar").classList.contains("hidden") === knob) {
     $("kbar").classList.toggle("hidden", !knob);
-    if (doc) requestAnimationFrame(resize);
   }
   $("kEnd").disabled = !active;
   $("kWide").disabled = !active;
   $("kWide").classList.toggle("on", active?.sec.w === 2);
-  $("kGrid").textContent = `${view.kgrid}칸`;
+  $("kGrid").textContent = view.kgrid === "q25" ? "쩜25" : `${view.kgrid}칸`;
 }
 $("kEnd").onclick = () => {
   finishActive();
@@ -1238,7 +1267,7 @@ $("kWide").onclick = () => {
   resize(); // lane width depends on whether the chart has wide LASERs
 };
 $("kGrid").onclick = () => {
-  view.kgrid = KGRIDS[(KGRIDS.indexOf(view.kgrid) + 1) % KGRIDS.length];
+  view.kgrid = KGRIDS[(Math.max(0, KGRIDS.indexOf(view.kgrid)) + 1) % KGRIDS.length];
   refreshKbar();
   persist();
 };

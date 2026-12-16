@@ -227,13 +227,19 @@ button,
   background: #ff4fa3;
   color: #2a0016;
 }
+/* extra bars float over the bottom of the chart, so the chart never changes size or moves */
 .kbar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  padding: 6px 8px 0;
-  background: var(--panel);
+  padding: 6px 8px;
+  background: rgba(20, 24, 32, 0.92);
   border-top: 1px solid var(--line);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--toolbar-h, 70px);
+  z-index: 5;
 }
 .kbar button {
   min-height: 40px;
