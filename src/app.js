@@ -610,8 +610,14 @@ function paint() {
   const chips = (kind, i, n) => {
     const y0 = pulseToY(n.y);
     if (y0 < -20 || y0 > H + 20) return;
-    if (kind === "fx") sprite(SKIN.fxChip, left + i * laneW * 2 + 1, y0 - CHIP / 2, laneW * 2 - 1, CHIP);
-    else sprite(SKIN.btChip, left + i * laneW + 3, y0 - CHIP / 2 + 1, laneW - 5, CHIP - 2);
+    // as K-Shoot Editor (measured): the skin picture fills the lane between its lines, scaled keeping its
+    // shape (FX 19x5, BT 9x3), bottom edge on the note's timing line
+    const [, , , sw, sh] = kind === "fx" ? SKIN.fxChip : SKIN.btChip;
+    const x0 = Math.round(left + i * laneW * (kind === "fx" ? 2 : 1)) + 1;
+    const x1 = Math.round(left + (i + 1) * laneW * (kind === "fx" ? 2 : 1));
+    const w = x1 - x0;
+    const h = Math.max(2, Math.round((w * sh) / sw));
+    stretch(kind === "fx" ? SKIN.fxChip : SKIN.btChip, x0, Math.round(y0) - h, w, h);
   };
   paintLasers();
   for (const kind of ["fx", "bt"]) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
