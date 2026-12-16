@@ -935,41 +935,29 @@ function setAbs(sec, pts) {
   sec.dirty = true;
 }
 
-// A run of LASER points (time strictly increasing) is stroked as one line: the same thickness at every
-// angle, corners mitred (bevelled when too sharp, so nothing sticks out far), ends never past the point.
-function strokeRun(run, hw) {
-  const n = run.length;
-  if (n < 2) return;
-  // butt ends (never past the end point) clipped to the run's own height: steep lines end flat like
-  // K-Shoot Editor, shallow lines do not grow a long horizontal tip
-  const path = run;
-  const y0 = Math.min(run[0][1], run[n - 1][1]);
-  const y1 = Math.max(run[0][1], run[n - 1][1]);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(-1e4, y0, 2e4, y1 - y0);
-  ctx.clip();
-  ctx.lineWidth = hw * 2;
-  ctx.lineJoin = "miter";
-  ctx.miterLimit = 2;
-  ctx.lineCap = "butt";
-  ctx.beginPath();
-  path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-  ctx.restore();
-}
-
+// LASERs drawn the way K-Shoot Editor draws them (measured from its screen): every segment keeps the same
+// HORIZONTAL width (about one BT lane) with horizontal ends; a 직각 is a thin horizontal bar sitting just
+// after its point, and the part that follows starts from the top of that bar. Each run between 직각 is one
+// polygon (left edge up, right edge down), so curves have no seams.
 function strokeKnob(k, pts, alpha) {
   const { laneW } = lanesBox();
   if (view.laserInvert) k = 1 - k;
-  const hw = Math.max(4, laneW * 0.45) / 2;
+  const hw = laneW * 0.45; // half of the horizontal width
+  const barH = Math.min(laneW * 0.6, 12);
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = ctx.strokeStyle = KNOB_COLOR[k];
+  ctx.fillStyle = KNOB_COLOR[k];
   let run = null;
   const flush = () => {
-    if (run) strokeRun(run, hw);
+    if (run && run.length > 1) {
+      ctx.beginPath();
+      run.forEach(([x, y], i) => (i ? ctx.lineTo(x - hw, y) : ctx.moveTo(x - hw, y)));
+      for (let i = run.length - 1; i >= 0; i--) ctx.lineTo(run[i][0] + hw, run[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
     run = null;
   };
+  let lift = 0; // the segment after a 직각 starts this many px above its point
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -978,20 +966,22 @@ function strokeKnob(k, pts, alpha) {
     const ya = pulseToY(a.y);
     const yb = pulseToY(b.y);
     if (a.y === b.y) {
-      // 직각: a horizontal bar
       flush();
-      ctx.fillRect(Math.min(xa, xb) - hw, ya - hw, Math.abs(xb - xa) + hw * 2, hw * 2);
+      ctx.fillRect(Math.min(xa, xb) - hw, ya - barH, Math.abs(xb - xa) + hw * 2, barH);
+      lift = barH;
       continue;
     }
-    run ??= [[xa, ya]];
+    const y0 = Math.max(yb, ya - lift);
+    lift = 0;
+    run ??= [[xa, y0]];
     if (a.curve && a.curve[0] !== a.curve[1]) {
       const [ca, cb] = a.curve;
-      const cy = ya + (yb - ya) * ca;
+      const cy = y0 + (yb - y0) * ca;
       const cx = xa + (xb - xa) * cb;
-      for (let j = 1; j <= 20; j++) {
-        const t = j / 20;
+      for (let j = 1; j <= 24; j++) {
+        const t = j / 24;
         const u = 1 - t;
-        run.push([u * u * xa + 2 * u * t * cx + t * t * xb, u * u * ya + 2 * u * t * cy + t * t * yb]);
+        run.push([u * u * xa + 2 * u * t * cx + t * t * xb, u * u * y0 + 2 * u * t * cy + t * t * yb]);
       }
     } else run.push([xb, yb]);
   }
