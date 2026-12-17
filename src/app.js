@@ -1053,7 +1053,6 @@ const kcv = document.createElement("canvas");
 const kctx = kcv.getContext("2d");
 function strokeKnob(k, pts) {
   const { laneW } = lanesBox();
-  if (view.laserInvert) k = 1 - k;
   const hw = laneW * 0.45; // half of the horizontal width
   const barH = laneW * 0.6; // KSE: about 0.6 of a lane, scaling with the lanes like the chips
   if (kcv.width !== canvas.width || kcv.height !== canvas.height) {
@@ -1132,7 +1131,7 @@ function paintLasers() {
       {
         const mw = lanesBox().laneW * 0.9;
         const [, , , sw, sh] = SKIN.laserStart[k];
-        stretch(SKIN.laserStart[view.laserInvert ? 1 - k : k], kx(pts[0].v, sec.w) - mw / 2, pulseToY(pts[0].y), mw, (mw * sh) / sw);
+        stretch(SKIN.laserStart[k], kx(pts[0].v, sec.w) - mw / 2, pulseToY(pts[0].y), mw, (mw * sh) / sw);
       }
       if (side === k) {
         const on = active?.sec === sec;
@@ -1801,11 +1800,24 @@ $("lySolo").onclick = () => {
   saveLayers();
 };
 
+// LASER 색상 반전 (KSE 편집 메뉴, Ctrl+Alt+R): the selected LASERs change sides (L <-> R) where they are
 $("laserInvertBtn").onclick = () => {
-  view.laserInvert = !view.laserInvert;
-  $("laserInvertBtn").classList.toggle("on", view.laserInvert);
-  persist();
-  draw();
+  $("menu").classList.add("hidden");
+  if (!selection || !(selection.b > selection.a) || !selHas("lasers")) return;
+  const before = snapshot();
+  const take = doc.lasers.map((side) => side.filter((sec) => inSel(sec.y)));
+  const keep = doc.lasers.map((side) => side.filter((sec) => !inSel(sec.y)));
+  const next = [0, 1].map((k) => [...keep[k], ...take[1 - k]].sort((a, b) => a.y - b.y));
+  for (const side of next)
+    for (let i = 1; i < side.length; i++)
+      if (side[i].y <= sectionEnd(side[i - 1])) {
+        restore(before);
+        return toast("겹칩니다");
+      }
+  for (const sec of [...take[0], ...take[1]]) sec.dirty = true;
+  doc.lasers = next;
+  active = null;
+  commit(before);
 };
 $("previewBtn").onclick = () => {
   const ms = Math.round(pulseToSeconds(doc.obj, view.scroll) * 1000);
