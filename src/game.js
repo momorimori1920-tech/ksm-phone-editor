@@ -1,7 +1,9 @@
 // 테스트 플레이 view: the chart on a perspective lane drawn with KSM's own skin (imgs/*.gif).
 // The lane is drawn flat into an offscreen canvas (base.gif is 256px wide: LASER L | 4 BT | LASER R),
 // then projected row by row onto the screen. Camera (회전 각도 · 기울기 · 레인 확대 · 좌우 이동) is applied
-// approximately; 중앙 분리, 회전 이펙트, stops and scroll speed are not.
+// approximately; 채보 속도 and 화면 정지 move the notes as kson defines them; 중앙 분리 and 회전 이펙트 are not shown yet.
+
+import { curveAt } from "./timing.js";
 
 const IMG = {};
 for (const name of ["base.gif", "bt_chip.gif", "bt_long.gif", "fx_chip.gif", "fx_long.gif", "cline.png", "bg.jpg"]) {
@@ -31,7 +33,10 @@ export function paintGame(ctx, W, H, state) {
   }
   const { notes, lasers, scroll, visible, measures } = state;
   const cam = state.camera ?? {};
-  const zy = (p) => TH - ((p - scroll) / visible) * TH; // pulse -> offscreen y (judge line at the bottom)
+  // pulse -> offscreen y (judge line at the bottom); 채보 속도 / 화면 정지 bend the pulse axis (state.vpos)
+  const vp = state.vpos ?? ((p) => p);
+  const vs = vp(scroll);
+  const zy = (p) => TH - ((vp(p) - vs) / visible) * TH;
   const o = octx;
   o.imageSmoothingEnabled = false;
   o.clearRect(0, 0, TW, TH);
@@ -50,8 +55,9 @@ export function paintGame(ctx, W, H, state) {
   lasers.forEach((side, k) => {
     o.fillStyle = LASER_COLOR[k];
     for (const sec of side) {
-      const pts = sec.pts.map((p) => ({ y: sec.y + p.ry, v: p.v }));
-      if (pts.at(-1).y < scroll || pts[0].y > scroll + visible) continue;
+      const pts = sec.pts.map((p) => ({ y: sec.y + p.ry, v: p.v, curve: p.curve }));
+      if (zy(pts.at(-1).y) > TH + 30 && zy(pts[0].y) > TH + 30) continue;
+      if (zy(pts.at(-1).y) < -30 && zy(pts[0].y) < -30) continue;
       const span = (LASER_C[1] - LASER_C[0]) * (sec.w === 2 ? 2 : 1);
       const x = (v) => TW / 2 + (v - 0.5) * span;
       const hw = 20;
@@ -61,10 +67,18 @@ export function paintGame(ctx, W, H, state) {
         o.beginPath();
         if (a.y === b.y) o.rect(Math.min(x(a.v), x(b.v)) - hw, zy(a.y) - 24, Math.abs(x(b.v) - x(a.v)) + hw * 2, 24);
         else {
-          o.moveTo(x(a.v) - hw, zy(a.y));
-          o.lineTo(x(a.v) + hw, zy(a.y));
-          o.lineTo(x(b.v) + hw, zy(b.y));
-          o.lineTo(x(b.v) - hw, zy(b.y));
+          // in pieces, so curves and speed changes inside a segment show
+          const k = Math.max(1, Math.min(48, Math.ceil((b.y - a.y) / 30)));
+          const at = (j) => {
+            const t = j / k;
+            const y = a.y + (b.y - a.y) * t;
+            return [x(a.v + (b.v - a.v) * curveAt(a.curve, t)), zy(y)];
+          };
+          const L = [];
+          for (let j = 0; j <= k; j++) L.push(at(j));
+          o.moveTo(L[0][0] - hw, L[0][1]);
+          for (const [px, py] of L) o.lineTo(px - hw, py);
+          for (let j = L.length - 1; j >= 0; j--) o.lineTo(L[j][0] + hw, L[j][1]);
           o.closePath();
         }
         o.fill();

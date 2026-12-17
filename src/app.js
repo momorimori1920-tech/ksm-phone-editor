@@ -1,5 +1,5 @@
 import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes, writePaths, floatText } from "./kson.js";
-import { measureStarts, pulseToSeconds, secondsToPulse, snap } from "./timing.js";
+import { measureStarts, pulseToSeconds, secondsToPulse, snap, visualPulse } from "./timing.js";
 import { paintGame } from "./game.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, songFolders, uploadSong } from "./store.js";
 
@@ -1578,7 +1578,7 @@ async function startPlay(game = false) {
     : [];
   const events = [...soundEvents(), ...tickEv].filter((e) => e.t >= startT - 0.01).sort((a, b) => a.t - b.t);
   for (const url of new Set(events.map((e) => e.url))) loadBuffer(url);
-  player = { audio, raf: 0, events, next: 0, game, startScroll: view.scroll };
+  player = { audio, raf: 0, events, next: 0, game, startScroll: view.scroll, vpos: game ? visualPulse(doc.obj, chartEnd()) : null };
   $("playBtn").textContent = "정지";
   if (game) {
     show("game");
@@ -1627,7 +1627,8 @@ async function startPlay(game = false) {
         lasers: doc.lasers,
         scroll: view.scroll,
         visible: gameVisible,
-        measures: measureStarts(doc.obj, view.scroll + gameVisible),
+        vpos: player.vpos,
+        measures: measureStarts(doc.obj, view.scroll + gameVisible * 4),
         camera: Object.fromEntries(
           ["rotation_deg", "zoom_top", "zoom_bottom", "zoom_side", "tilt"].map((k) => [k, camAt(k, view.scroll)]),
         ),
