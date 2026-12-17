@@ -2061,7 +2061,22 @@ function selPred(key) {
   const secs = doc.lasers.flat().filter((sec) => inSel(sec.y));
   return (y) => inSel(y) || secs.some((sec) => y >= sec.y && y <= sectionEnd(sec));
 }
-let clipboard = null; // { len, notes: {bt, fx}, lasers } relative to 0
+// { len, notes: {bt, fx}, lasers, extra } relative to 0. Kept on the device, so copying from one chart and
+// pasting into another (in → ex) still works after the app was closed in between.
+let clipboard = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("kedit-clipboard") ?? "null");
+  } catch {
+    return null;
+  }
+})();
+function keepClipboard() {
+  try {
+    localStorage.setItem("kedit-clipboard", JSON.stringify(clipboard));
+  } catch {
+    // too big for this device's storage: it still works until the app is closed
+  }
+}
 // 선택 도구: tap a note or a LASER point = select just that (↑↓ one snap step, ←→ one lane / one knob step,
 // 삭제); tap empty = clear; press-and-drag = select a time range.
 let pick = null; // { type: "note", kind, lane, y } | { type: "knob", side, secY, idx }
@@ -2234,11 +2249,13 @@ function pasteAt(at) {
 }
 $("sCopy").onclick = () => {
   copySel();
+  keepClipboard();
   refreshKbar();
 };
 $("sCut").onclick = () => {
   const before = snapshot();
   copySel();
+  keepClipboard();
   deleteSel();
   commit(before);
   refreshKbar();
