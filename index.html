@@ -123,6 +123,7 @@
         <button id="sRandom">랜덤 배치</button>
         <button id="sBlank">공백 삽입</button>
         <button id="sCutTime">선택 범위 삭제</button>
+        <button id="sProp">속성</button>
         <button id="sUp" aria-label="선택 노트를 이동 ↑">↑</button>
         <button id="sDown" aria-label="선택 노트를 이동 ↓">↓</button>
         <button id="sLeft" aria-label="←">←</button>
@@ -217,6 +218,19 @@
           <button id="stOk">확인</button>
           <button id="stCancel">취소</button>
         </div>
+      </div>
+      <div id="prop" class="sheet aedef hidden">
+        <h3>속성</h3>
+        <div id="propBody" class="adform"></div>
+        <div id="propAe" class="hidden">
+          <h3>오디오 이펙트</h3>
+          <div class="adform"><span>종류:</span><select id="propAeType"></select></div>
+          <h3>노트 개별 파라미터 덮어쓰기</h3>
+          <div id="propParams" class="pparams"></div>
+          <button id="propParamAdd">+ 파라미터 덮어쓰기 추가</button>
+        </div>
+        <canvas id="propCurve" class="pcurve hidden" width="180" height="180"></canvas>
+        <div class="adbtns"><button id="propClose">닫기</button></div>
       </div>
       <div id="delaySheet" class="sheet aedef hidden">
         <h3>오디오 지연</h3>

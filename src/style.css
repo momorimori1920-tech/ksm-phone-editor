@@ -373,7 +373,17 @@ button,
   grid-column: 1 / -1;
 }
 .sbar {
-  grid-template-columns: repeat(6, 1fr);
+  /* 6 named buttons a row; the second row: 공백 삽입 · 선택 범위 삭제 · 속성 + four arrows */
+  grid-template-columns: repeat(18, 1fr);
+}
+.sbar button {
+  grid-column: span 3;
+}
+.sbar #sProp {
+  grid-column: span 4;
+}
+.sbar #sUp, .sbar #sDown, .sbar #sLeft, .sbar #sRight {
+  grid-column: span 2;
 }
 .sbar button {
   font-size: 12px;
@@ -549,4 +559,27 @@ button,
 .dltap {
   height: 40vh;
   font-size: 28px;
+}
+
+/* 속성 (K-Shoot Editor property panel) */
+.pparams {
+  display: grid;
+  grid-template-columns: 1fr 1fr 36px;
+  gap: 6px 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.pparams .hd {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.pparams select, .pparams input {
+  width: 100%;
+}
+.pcurve {
+  display: block;
+  margin: 8px auto;
+  width: 180px;
+  height: 180px;
+  touch-action: none;
 }

@@ -1374,7 +1374,7 @@ function refreshKbar() {
   $("sCopy").disabled = $("sCut").disabled = $("sMirror").disabled = $("sRandom").disabled = $("sBlank").disabled = $("sCutTime").disabled =
     !(selection && selection.b > selection.a);
   $("sDel").disabled = $("sUp").disabled = $("sDown").disabled = !(picked || (selection && selection.b > selection.a));
-  $("sLeft").disabled = $("sRight").disabled = !picked;
+  $("sLeft").disabled = $("sRight").disabled = $("sProp").disabled = !picked;
   $("sPaste").disabled = !(selection && clipboard);
   const knob = knobSide() >= 0;
   if ($("kbar").classList.contains("hidden") === knob) {
@@ -3509,3 +3509,269 @@ const QUICK = [
   }
   $("editor").append(bar);
 }
+
+// ---------------------------------------------------------------- 속성 (K-Shoot Editor property panel)
+// For the picked note: 레인 / Y / 길이 (+ FX long: 오디오 이펙트 종류 and 노트 개별 파라미터 덮어쓰기).
+// For a picked LASER point: the segment from that point to the next (KSE edits segments):
+// 레인 / Y / 길이 / 시작 X (%) / 끝 X (%) / 커브 a (%) / 커브 b (%) and the curve graph.
+const LANE_NAME = { bt: ["BT-A", "BT-B", "BT-C", "BT-D"], fx: ["FX-L", "FX-R"] };
+function propSeg(live) {
+  const pts = absPts(live.sec);
+  const i = live.idx + 1 < pts.length ? live.idx : live.idx - 1;
+  return { pts, i };
+}
+function propRow(label, value, onSet, disabled) {
+  const span = Object.assign(document.createElement("span"), { textContent: `${label}:` });
+  const input = Object.assign(document.createElement("input"), { value: String(value), inputMode: "decimal", disabled: Boolean(disabled) });
+  input.onchange = () => {
+    const n = Number(input.value.replace(",", "."));
+    if (!Number.isFinite(n) || !onSet(n)) toast("겹칩니다");
+    renderProp();
+  };
+  $("propBody").append(span, input);
+}
+function propText(label, text) {
+  $("propBody").append(Object.assign(document.createElement("span"), { textContent: `${label}:` }), Object.assign(document.createElement("span"), { textContent: text }));
+}
+function propCommit(before, ok) {
+  if (!ok) {
+    restore(before);
+    draw();
+    return false;
+  }
+  commit(before);
+  refreshKbar();
+  return true;
+}
+function renderProp() {
+  const live = pickLive();
+  if (!live) return $("prop").classList.add("hidden");
+  $("propBody").replaceChildren();
+  $("propAe").classList.add("hidden");
+  $("propCurve").classList.add("hidden");
+  if (live.type === "note") {
+    const { n, kind, lane } = live;
+    propText("레인", LANE_NAME[kind][lane]);
+    propRow("Y", n.y, (v) => {
+      const before = snapshot();
+      const y = Math.round(v);
+      if (y < 0) return false;
+      live.arr.splice(live.arr.indexOf(n), 1);
+      if (!canPlace(live.arr, y, n.l)) return propCommit(before, false);
+      live.arr.push({ y, l: n.l });
+      live.arr.sort((a, b) => a.y - b.y);
+      if (kind === "fx") fxAttachMove(lane, n.y, { lane, y });
+      pick = { ...pick, y };
+      return propCommit(before, true);
+    });
+    propRow("길이", n.l, (v) => {
+      const before = snapshot();
+      const l = Math.max(0, Math.round(v));
+      live.arr.splice(live.arr.indexOf(n), 1);
+      if (!canPlace(live.arr, n.y, l)) return propCommit(before, false);
+      live.arr.push({ y: n.y, l });
+      live.arr.sort((a, b) => a.y - b.y);
+      return propCommit(before, true);
+    });
+    if (kind === "fx" && n.l > 0) renderPropAe(live);
+  } else {
+    const { sec, side } = live;
+    const { pts, i } = propSeg(live);
+    if (i < 0) return $("prop").classList.add("hidden");
+    const a = pts[i];
+    const b = pts[i + 1];
+    const pct = (v) => Math.round(v * 1000) / 10;
+    propText("레인", side ? "LASER-R" : "LASER-L");
+    const apply = (fn) => {
+      const before = snapshot();
+      const q = absPts(sec);
+      if (fn(q) === false) return propCommit(before, false);
+      for (let k = 1; k < q.length; k++) if (q[k].y < q[k - 1].y) return propCommit(before, false);
+      // two points at one height = 직각; three would not be a LASER
+      for (let k = 2; k < q.length; k++) if (q[k].y === q[k - 2].y) return propCommit(before, false);
+      setAbs(sec, q);
+      if (doc.lasers[side].some((o) => o !== sec && !(sectionEnd(o) < sec.y || o.y > sectionEnd(sec)))) return propCommit(before, false);
+      pick = { ...pick, secY: sec.y };
+      slamSoundsPrune();
+      return propCommit(before, true);
+    };
+    // Y / 길이 as K-Shoot Editor does them: the segment comes loose from the rest of its LASER
+    // (Y moves the whole segment; a shorter 길이 leaves the part after it where it was)
+    const rebuild = (parts, keep) => {
+      const before = snapshot();
+      const made = parts.filter((ps) => ps.length >= 2).map((ps) => {
+        const o = { w: sec.w, pts: [], dirty: true };
+        setAbs(o, ps.map((p, k) => (k === ps.length - 1 ? { y: p.y, v: p.v } : { ...p })));
+        return o;
+      });
+      const others = doc.lasers[side].filter((o) => o !== sec);
+      const clash = made.some((m, k) =>
+        others.some((o) => !(sectionEnd(o) < m.y || o.y > sectionEnd(m))) ||
+        made.some((n, j) => j !== k && !(sectionEnd(n) < m.y || n.y > sectionEnd(m))));
+      if (clash || made.some((m) => m.y < 0 || !validSection(m))) return propCommit(before, false);
+      doc.lasers[side] = [...others, ...made].sort((x, y) => x.y - y.y);
+      if (active?.sec === sec) active = null;
+      const mine = made[keep.part];
+      pick = { ...pick, secY: mine.y, idx: keep.idx };
+      slamSoundsPrune();
+      return propCommit(before, true);
+    };
+    propRow("Y", a.y, (v) => {
+      const d = Math.round(v) - a.y;
+      if (!d) return true;
+      const left = pts.slice(0, i + 1);
+      const seg = [{ ...a, y: a.y + d }, { ...b, y: b.y + d }];
+      const right = pts.slice(i + 1);
+      const parts = [left, seg, right];
+      return rebuild(parts, { part: parts.filter((ps) => ps.length >= 2).indexOf(seg), idx: 0 });
+    });
+    propRow("길이", b.y - a.y, (v) => {
+      const l = Math.round(v);
+      if (l < 0 || l === b.y - a.y) return l >= 0;
+      const head = [...pts.slice(0, i + 1), { ...b, y: a.y + l }];
+      const right = pts.slice(i + 1);
+      const parts = i + 2 >= pts.length ? [head] : [head, right];
+      return rebuild(parts, { part: 0, idx: i });
+    });
+    propRow("시작 X (%)", pct(a.v), (v) => apply((q) => void (q[i].v = Math.min(1, Math.max(0, v / 100)))));
+    propRow("끝 X (%)", pct(b.v), (v) => apply((q) => void (q[i + 1].v = Math.min(1, Math.max(0, v / 100)))));
+    const [ca, cb] = a.curve ?? [0, 0];
+    const setCurve = (na, nb) => apply((q) => {
+      if (na === nb) delete q[i].curve;
+      else q[i].curve = [na, nb];
+    });
+    propRow("커브 a (%)", pct(ca), (v) => setCurve(Math.min(1, Math.max(0, v / 100)), cb));
+    propRow("커브 b (%)", pct(cb), (v) => setCurve(ca, Math.min(1, Math.max(0, v / 100))));
+    drawPropCurve(ca, cb, setCurve);
+  }
+}
+// KSE's curve box: the segment from the top-left to the bottom-right corner, the handle at (1 - b, 1 - a)
+function drawPropCurve(ca, cb, setCurve) {
+  const cv = $("propCurve");
+  cv.classList.remove("hidden");
+  const g = cv.getContext("2d");
+  const S = cv.width;
+  const m = 12;
+  const w = S - m * 2;
+  g.fillStyle = "#222";
+  g.fillRect(0, 0, S, S);
+  g.strokeStyle = "#3a3a3a";
+  g.lineWidth = 1;
+  for (let k = 1; k < 10; k++) {
+    g.beginPath();
+    g.moveTo(m + (w * k) / 10, m);
+    g.lineTo(m + (w * k) / 10, m + w);
+    g.moveTo(m, m + (w * k) / 10);
+    g.lineTo(m + w, m + (w * k) / 10);
+    g.stroke();
+  }
+  const hx = m + (1 - cb) * w;
+  const hy = m + (1 - ca) * w;
+  g.strokeStyle = "#ddd";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(m, m);
+  if (ca === cb) g.lineTo(m + w, m + w);
+  else g.quadraticCurveTo(hx, hy, m + w, m + w);
+  g.stroke();
+  g.fillStyle = "#ffeb00";
+  g.beginPath();
+  g.arc(hx, hy, 5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#aaa";
+  g.font = "10px sans-serif";
+  g.fillText("a", m + w + 2, m);
+  g.fillText("b", 2, m + w + 10);
+  cv.onpointerdown = (e) => {
+    const r = cv.getBoundingClientRect();
+    const at = (ev) => {
+      const x = ((ev.clientX - r.left) * (S / r.width) - m) / w;
+      const y = ((ev.clientY - r.top) * (S / r.height) - m) / w;
+      return [Math.round(Math.min(1, Math.max(0, 1 - y)) * 100) / 100, Math.round(Math.min(1, Math.max(0, 1 - x)) * 100) / 100];
+    };
+    cv.setPointerCapture(e.pointerId);
+    cv.onpointerup = (ev) => {
+      cv.onpointerup = null;
+      const [na, nb] = at(ev);
+      setCurve(na, nb);
+      renderProp();
+    };
+  };
+}
+// FX long: the effect at the note's start, and its per-note parameters ([y, {param: value}])
+function fxEffectType(name) {
+  const defs = getObjPath(doc.obj, ["audio", "audio_effect", "fx", "def"]);
+  const list = Array.isArray(defs) ? defs : Object.entries(defs ?? {});
+  return list.find(([n]) => n === name)?.[1]?.type ?? name;
+}
+function renderPropAe(live) {
+  const { n, lane } = live;
+  $("propAe").classList.remove("hidden");
+  const ev = camGet("ae_fx", false) ?? {};
+  let cur = null;
+  for (const [name, lanes] of Object.entries(ev)) {
+    const i = (lanes?.[lane] ?? []).findIndex((e) => itemY(e) === n.y);
+    if (i >= 0) cur = { name, i, item: lanes[lane][i] };
+  }
+  const sel = $("propAeType");
+  sel.replaceChildren(new Option("(없음)", ""));
+  for (const [label, type] of AE_PRESET_LIST.fx) sel.append(new Option(label, type));
+  for (const name of aeNames("fx").filter((x) => !AE_PRESETS.includes(x))) sel.append(new Option(name, name));
+  sel.value = cur?.name ?? "";
+  const setItem = (name, params) => {
+    const before = snapshot();
+    const evs = camGet("ae_fx", true);
+    if (cur) evs[cur.name][lane].splice(cur.i, 1);
+    if (name) {
+      const lanes = (evs[name] ??= [[], []]);
+      (lanes[lane] ??= []).push(params && Object.keys(params).length ? [n.y, sortedV(params)] : n.y);
+      lanes[lane].sort((x, y) => itemY(x) - itemY(y));
+    }
+    for (const f of Object.keys(evs)) if (evs[f].every((l) => !l?.length)) delete evs[f];
+    markCam("ae_fx");
+    propCommit(before, true);
+    renderProp();
+  };
+  const params = cur && Array.isArray(cur.item) ? { ...cur.item[1] } : {};
+  sel.onchange = () => setItem(sel.value, sel.value === cur?.name ? params : null);
+  const box = $("propParams");
+  box.replaceChildren();
+  const type = cur ? fxEffectType(cur.name) : null;
+  const names = (AE_TYPES[type] ?? []).map(([p]) => p);
+  if (Object.keys(params).length) {
+    box.append(Object.assign(document.createElement("span"), { className: "hd", textContent: "이름" }), Object.assign(document.createElement("span"), { className: "hd", textContent: "값" }), document.createElement("span"));
+  }
+  for (const [pName, pVal] of Object.entries(params)) {
+    const ps = document.createElement("select");
+    for (const q of new Set([pName, ...names])) ps.append(new Option(q, q));
+    ps.value = pName;
+    const pv = Object.assign(document.createElement("input"), { value: pVal });
+    const del = Object.assign(document.createElement("button"), { textContent: "✕" });
+    ps.onchange = () => {
+      const next = { ...params };
+      delete next[pName];
+      next[ps.value] = pVal;
+      setItem(cur.name, next);
+    };
+    pv.onchange = () => setItem(cur.name, { ...params, [pName]: pv.value.trim() });
+    del.onclick = () => {
+      const next = { ...params };
+      delete next[pName];
+      setItem(cur.name, next);
+    };
+    box.append(ps, pv, del);
+  }
+  $("propParamAdd").disabled = !cur || !names.some((q) => !(q in params));
+  $("propParamAdd").onclick = () => {
+    const q = names.find((x) => !(x in params));
+    if (!q) return;
+    const def = (AE_TYPES[type] ?? []).find(([p]) => p === q)?.[2] ?? "";
+    setItem(cur.name, { ...params, [q]: def });
+  };
+}
+$("sProp").onclick = () => {
+  if (!pickLive()) return;
+  renderProp();
+  $("prop").classList.remove("hidden");
+};
+$("propClose").onclick = () => $("prop").classList.add("hidden");
