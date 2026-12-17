@@ -583,3 +583,19 @@ button,
   height: 180px;
   touch-action: none;
 }
+
+/* 카메라 점 창 */
+.cdtilt {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.cdhint {
+  margin: 4px 0;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.cdchk {
+  display: block;
+  margin: 8px 0 4px;
+}

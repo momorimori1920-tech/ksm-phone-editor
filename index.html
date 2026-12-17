@@ -232,6 +232,33 @@
         <canvas id="propCurve" class="pcurve hidden" width="180" height="180"></canvas>
         <div class="adbtns"><button id="propClose">닫기</button></div>
       </div>
+      <div id="camDlg" class="sheet aedef hidden">
+        <h3 id="cdTitle"></h3>
+        <div id="cdTilt" class="cdtilt">
+          <label><input type="radio" name="cdMode" id="cdAuto" /> 자동 기울기</label>
+          <label><input type="radio" name="cdMode" id="cdManual" /> 수동 기울기</label>
+        </div>
+        <div class="adform">
+          <span id="cdTypeL">종류:</span><select id="cdType"></select>
+          <span id="cdVL">값:</span><input id="cdV" inputmode="decimal" />
+        </div>
+        <p id="cdHint" class="cdhint">100%: 왼쪽 LASER가 오른쪽 끝에 있을 때의 기울기<br />-100%: 오른쪽 LASER가 왼쪽 끝에 있을 때의 기울기</p>
+        <label id="cdNowL" class="cdchk"><input type="checkbox" id="cdNow" /> 즉시 변경</label>
+        <div class="adform">
+          <span id="cdVfL">값 (변경 후):</span><input id="cdVf" inputmode="decimal" />
+        </div>
+        <label id="cdCurveL" class="cdchk"><input type="checkbox" id="cdCurve" /> 커브 사용</label>
+        <div class="adform">
+          <span id="cdAL">커브 a (%):</span><input id="cdA" inputmode="decimal" />
+          <span id="cdBL">커브 b (%):</span><input id="cdB" inputmode="decimal" />
+        </div>
+        <canvas id="cdCurveBox" class="pcurve hidden" width="180" height="180"></canvas>
+        <div class="adbtns">
+          <button id="cdOk">확인</button>
+          <button id="cdCancel">취소</button>
+          <button id="cdDel" class="hidden">삭제</button>
+        </div>
+      </div>
       <div id="delaySheet" class="sheet aedef hidden">
         <h3>오디오 지연</h3>
         <div class="adform">

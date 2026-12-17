@@ -3304,26 +3304,7 @@ function tapCamera(y) {
     return;
   }
   const list = camGet(key, false) ?? [];
-  const hit = list.findIndex(([sy]) => near(sy));
-  const name = $("camParam").selectedOptions[0].textContent;
-  const answer = prompt(name, hit >= 0 ? String(camValue(list[hit], key)) : "");
-  if (answer === null) return;
-  const before = snapshot();
-  const arr = camGet(key, true);
-  const n = Number(answer.replace(",", "."));
-  const val = key === "tilt" && answer.trim() && !Number.isFinite(n) ? answer.trim() : n;
-  if (answer.trim() === "") {
-    if (hit < 0) return;
-    arr.splice(hit, 1);
-  } else if (typeof val === "number" && !Number.isFinite(val)) return toast(name);
-  else if (hit >= 0) {
-    const item = arr[hit];
-    if (key === "tilt" && Array.isArray(item[1]) && Array.isArray(item[1][1])) item[1] = [val, item[1][1]];
-    else item[1] = val;
-  } else arr.push([py, val]);
-  arr.sort((a, b) => a[0] - b[0]);
-  markCam(key);
-  commit(before);
+  openCamDlg(key, py, list.findIndex(([sy]) => near(sy)));
 }
 /** Camera value at a pulse: linear between points; a slam [v, vf] continues from vf. tilt keywords count as 0. */
 function camAt(key, pulse) {
@@ -3642,12 +3623,14 @@ function renderProp() {
     });
     propRow("커브 a (%)", pct(ca), (v) => setCurve(Math.min(1, Math.max(0, v / 100)), cb));
     propRow("커브 b (%)", pct(cb), (v) => setCurve(ca, Math.min(1, Math.max(0, v / 100))));
-    drawPropCurve(ca, cb, setCurve);
+    drawCurveBox($("propCurve"), ca, cb, (na, nb) => {
+      setCurve(na, nb);
+      renderProp();
+    });
   }
 }
 // KSE's curve box: the segment from the top-left to the bottom-right corner, the handle at (1 - b, 1 - a)
-function drawPropCurve(ca, cb, setCurve) {
-  const cv = $("propCurve");
+function drawCurveBox(cv, ca, cb, setCurve) {
   cv.classList.remove("hidden");
   const g = cv.getContext("2d");
   const S = cv.width;
@@ -3694,7 +3677,6 @@ function drawPropCurve(ca, cb, setCurve) {
       cv.onpointerup = null;
       const [na, nb] = at(ev);
       setCurve(na, nb);
-      renderProp();
     };
   };
 }
@@ -3775,3 +3757,146 @@ $("sProp").onclick = () => {
   $("prop").classList.remove("hidden");
 };
 $("propClose").onclick = () => $("prop").classList.add("hidden");
+
+// ---------------------------------------------------------------- camera point window (K-Shoot Editor's)
+// 값 · 즉시 변경 (값 (변경 후)) · 커브 사용 (커브 a / b + graph). 기울기 이펙트: 자동 기울기 (종류) or
+// 수동 기울기 (값 in %, 100% = the left LASER at the right end). kson: [y, v | [v, vf], [a, b]?];
+// tilt: "type" | v | [v, vf] | [v, "type"] | [v, [a, b]] | [[v, vf], [a, b]].
+const TILT_TYPES = [["normal", "일반"], ["bigger", "크게"], ["biggest", "가장 크게"], ["keep_normal", "유지 (일반)"], ["keep_bigger", "유지 (크게)"], ["keep_biggest", "유지 (가장 크게)"], ["zero", "0"]];
+function camParse(key, item) {
+  const x = item[1];
+  if (key === "tilt") {
+    if (typeof x === "string") return { auto: x };
+    if (typeof x === "number") return { v: x };
+    if (Array.isArray(x[0])) return { v: x[0][0], vf: x[0][1], curve: x[1] };
+    if (Array.isArray(x[1])) return { v: x[0], curve: x[1] };
+    return { v: x[0], vf: x[1] };
+  }
+  return Array.isArray(x) ? { v: x[0], vf: x[1], curve: item[2] } : { v: x, curve: item[2] };
+}
+function camBuild(key, y, st) {
+  if (key === "tilt") {
+    if (st.auto) return [y, st.auto];
+    const v = st.vf !== undefined ? [st.v, st.vf] : st.v;
+    return [y, st.curve ? [v, st.curve] : v];
+  }
+  const v = st.vf !== undefined ? [st.v, st.vf] : st.v;
+  return st.curve ? [y, v, st.curve] : [y, v];
+}
+let camDlg = null; // { key, at, hit, st }
+function openCamDlg(key, py, hit) {
+  const list = camGet(key, false) ?? [];
+  const st = hit >= 0 ? camParse(key, list[hit]) : { v: camAt(key, py) };
+  if (key === "tilt" && hit < 0) st.v = 0;
+  camDlg = { key, at: hit >= 0 ? list[hit][0] : py, hit, st: { ...st } };
+  $("cdTitle").textContent = $("camParam").selectedOptions[0].textContent;
+  $("cdDel").classList.toggle("hidden", hit < 0);
+  renderCamDlg();
+  $("camDlg").classList.remove("hidden");
+}
+function renderCamDlg() {
+  const { key, st } = camDlg;
+  const tilt = key === "tilt";
+  const k = tilt ? 100 : 1; // 수동 기울기 is written in %
+  $("cdTilt").classList.toggle("hidden", !tilt);
+  $("cdAuto").checked = Boolean(st.auto);
+  $("cdManual").checked = !st.auto;
+  const auto = tilt && Boolean(st.auto);
+  for (const id of ["cdTypeL", "cdType"]) $(id).classList.toggle("hidden", !auto);
+  $("cdType").replaceChildren(...TILT_TYPES.map(([v, t]) => new Option(t, v)));
+  if (auto) $("cdType").value = st.auto;
+  for (const id of ["cdVL", "cdV", "cdNowL", "cdCurveL"]) $(id).classList.toggle("hidden", auto);
+  $("cdHint").classList.toggle("hidden", !tilt || auto);
+  $("cdVL").textContent = tilt ? "값:" : "값:";
+  $("cdV").value = auto ? "" : String(+((st.v ?? 0) * k).toFixed(4));
+  $("cdNow").checked = st.vf !== undefined;
+  const now = !auto && st.vf !== undefined;
+  for (const id of ["cdVfL", "cdVf"]) $(id).classList.toggle("hidden", !now);
+  if (now) $("cdVf").value = typeof st.vf === "number" ? String(+(st.vf * k).toFixed(4)) : "";
+  $("cdCurve").checked = Boolean(st.curve);
+  const cur = !auto && Boolean(st.curve);
+  for (const id of ["cdAL", "cdA", "cdBL", "cdB"]) $(id).classList.toggle("hidden", !cur);
+  $("cdCurveBox").classList.toggle("hidden", !cur);
+  if (cur) {
+    $("cdA").value = String(Math.round(st.curve[0] * 1000) / 10);
+    $("cdB").value = String(Math.round(st.curve[1] * 1000) / 10);
+    drawCurveBox($("cdCurveBox"), st.curve[0], st.curve[1], (a, b) => {
+      st.curve = [a, b];
+      renderCamDlg();
+    });
+  }
+}
+const cdNum = (id, k = 1) => {
+  const n = Number($(id).value.replace(",", "."));
+  return Number.isFinite(n) ? n / k : null;
+};
+$("cdAuto").onchange = () => {
+  camDlg.st = { auto: "normal" };
+  renderCamDlg();
+};
+$("cdManual").onchange = () => {
+  camDlg.st = { v: 0 };
+  renderCamDlg();
+};
+$("cdType").onchange = () => (camDlg.st.auto = $("cdType").value);
+$("cdNow").onchange = () => {
+  const k = camDlg.key === "tilt" ? 100 : 1;
+  camDlg.st.v = cdNum("cdV", k) ?? 0;
+  if ($("cdNow").checked) camDlg.st.vf = camDlg.st.v;
+  else delete camDlg.st.vf;
+  renderCamDlg();
+};
+$("cdCurve").onchange = () => {
+  const k = camDlg.key === "tilt" ? 100 : 1;
+  camDlg.st.v = cdNum("cdV", k) ?? 0;
+  if ($("cdNow").checked) camDlg.st.vf = cdNum("cdVf", k) ?? camDlg.st.v;
+  if ($("cdCurve").checked) camDlg.st.curve = [0, 0];
+  else delete camDlg.st.curve;
+  renderCamDlg();
+};
+for (const id of ["cdA", "cdB"])
+  $(id).onchange = () => {
+    const a = cdNum("cdA", 100);
+    const b = cdNum("cdB", 100);
+    if (a === null || b === null) return renderCamDlg();
+    camDlg.st.curve = [Math.min(1, Math.max(0, a)), Math.min(1, Math.max(0, b))];
+    renderCamDlg();
+  };
+function closeCamDlg() {
+  $("camDlg").classList.add("hidden");
+  camDlg = null;
+}
+$("cdCancel").onclick = closeCamDlg;
+$("cdDel").onclick = () => {
+  const { key, hit } = camDlg;
+  const before = snapshot();
+  camGet(key, true).splice(hit, 1);
+  markCam(key);
+  commit(before);
+  closeCamDlg();
+};
+$("cdOk").onclick = () => {
+  const { key, at, hit, st } = camDlg;
+  const k = key === "tilt" ? 100 : 1;
+  const out = { ...st };
+  if (!out.auto) {
+    const v = cdNum("cdV", k);
+    if (v === null) return toast($("cdTitle").textContent);
+    out.v = v;
+    if ($("cdNow").checked) {
+      const vf = cdNum("cdVf", k);
+      if (vf === null) return toast($("cdTitle").textContent);
+      out.vf = vf;
+    } else delete out.vf;
+    if (!$("cdCurve").checked || (out.curve && out.curve[0] === out.curve[1] && out.curve[0] === 0)) delete out.curve;
+  }
+  const before = snapshot();
+  const arr = camGet(key, true);
+  const item = camBuild(key, at, out);
+  if (hit >= 0) arr[hit] = item;
+  else arr.push(item);
+  arr.sort((a, b) => a[0] - b[0]);
+  markCam(key);
+  commit(before);
+  closeCamDlg();
+};
