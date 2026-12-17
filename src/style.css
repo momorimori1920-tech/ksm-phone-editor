@@ -507,6 +507,13 @@ button,
 .lyrow.st {
   grid-template-columns: 44px 1fr;
 }
+#stList .stitem {
+  padding-left: 24px;
+}
+#stList .sthead {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
 #stList h3 {
   margin: 8px 0 2px;
   font-size: 12px;

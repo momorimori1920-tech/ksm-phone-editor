@@ -2260,8 +2260,10 @@ $("sPaste").onclick = () => {
 // ---------------------------------------------------------------- 종류별 모두 선택 (KSE SelectAllDialog groups and names)
 const SEL_TYPES = [
   ["노트/LASER", [["notes", "BT/FX 노트"], ["lasers", "LASER"]]],
-  ["그래프/카메라", [["rotation_deg", "회전 각도"], ["tilt", "기울기 이펙트"], ["zoom_top", "레인 확대(상단)"], ["zoom_bottom", "레인 확대(하단)"], ["zoom_side", "레인 좌우 이동"], ["center_split", "레인 중앙 분리"], ["spin", "회전 이펙트 (회전/반회전/용수철 이펙트)"], ["scroll_speed", "채보 속도"], ["stop", "화면 정지"]]],
-  ["오디오 이펙트", [["ae_laser", "LASER 오디오 이펙트 종류"], ["ae_laser_gain", "LASER 오디오 이펙트 강도"], ["ae_laser_param", "LASER 오디오 이펙트 파라미터 변경"], ["ae_fx_param", "FX 오디오 이펙트 파라미터 변경"], ["slam_type", "직각음 종류"], ["slam_vol", "직각음 볼륨"]]],
+  ["그래프/카메라", [["scroll_speed", "채보 속도"], ["stop", "화면 정지"], ["tilt", "기울기 이펙트"], ["zoom_top", "레인 확대(상단)"], ["zoom_bottom", "레인 확대(하단)"], ["zoom_side", "레인 좌우 이동"], ["center_split", "레인 중앙 분리"], ["rotation_deg", "회전 각도"]]],
+  ["회전 이펙트", [["spin", "회전 이펙트 (회전/반회전/용수철 이펙트)"]]],
+  ["오디오 이펙트", [["ae_laser", "LASER 오디오 이펙트 종류"], ["ae_laser_gain", "LASER 오디오 이펙트 강도"], ["ae_fx_param", "FX 오디오 이펙트 파라미터 변경"], ["ae_laser_param", "LASER 오디오 이펙트 파라미터 변경"]]],
+  ["직각 LASER", [["slam_vol", "직각음 볼륨"], ["slam_type", "직각음 종류"]]],
   ["기타", [["comment", "주석"]]],
 ];
 let selTypeChecked = new Set(["notes", "lasers"]);
@@ -2269,12 +2271,26 @@ function renderSelType() {
   const box = $("stList");
   box.replaceChildren();
   for (const [group, items] of SEL_TYPES) {
-    box.append(Object.assign(document.createElement("h3"), { textContent: group }));
+    // group row: checked when all of its items are (KSE's group check box)
+    const head = document.createElement("label");
+    head.className = "lyrow st sthead";
+    const all = items.every(([k]) => selTypeChecked.has(k));
+    const gcb = Object.assign(document.createElement("input"), { type: "checkbox", checked: all });
+    gcb.indeterminate = !all && items.some(([k]) => selTypeChecked.has(k));
+    gcb.onchange = () => {
+      for (const [k] of items) gcb.checked ? selTypeChecked.add(k) : selTypeChecked.delete(k);
+      renderSelType();
+    };
+    head.append(gcb, Object.assign(document.createElement("span"), { textContent: group }));
+    box.append(head);
     for (const [key, name] of items) {
       const row = document.createElement("label");
-      row.className = "lyrow st";
+      row.className = "lyrow st stitem";
       const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: selTypeChecked.has(key) });
-      cb.onchange = () => (cb.checked ? selTypeChecked.add(key) : selTypeChecked.delete(key));
+      cb.onchange = () => {
+        cb.checked ? selTypeChecked.add(key) : selTypeChecked.delete(key);
+        renderSelType();
+      };
       row.append(cb, Object.assign(document.createElement("span"), { textContent: name }));
       box.append(row);
     }
