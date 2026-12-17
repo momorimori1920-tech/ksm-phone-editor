@@ -988,7 +988,8 @@ function tap(x, y) {
   const hit = noteAt(x, y);
   if (view.tool === "erase" || (hit && hit.kind === view.tool)) {
     if (!hit) return;
-    doc.notes[hit.kind][hit.lane].splice(hit.index, 1);
+    const [gone] = doc.notes[hit.kind][hit.lane].splice(hit.index, 1);
+    if (hit.kind === "fx") fxAttachMove(hit.lane, gone.y, null);
     commit(before);
     return;
   }
@@ -1237,6 +1238,7 @@ function eraseLaserPoint({ side, sec, idx }) {
   if (pts.length) setAbs(sec, pts);
   else sec.pts = [];
   if (!validSection(sec)) dropSection(side, sec);
+  slamSoundsPrune();
   refreshKbar();
   commit(before);
 }
@@ -1919,7 +1921,12 @@ const EXTRA_SHAPE = {
   rotation_deg: "list", tilt: "list", zoom_top: "list", zoom_bottom: "list", zoom_side: "list", center_split: "list",
   spin: "names", scroll_speed: "list", stop: "list", ae_laser: "ys", ae_laser_gain: "list", ae_laser_param: "params",
   ae_fx_param: "params", slam_type: "ys", slam_vol: "list", comment: "list",
+  // per-note data that travels with its note (K-Shoot Editor copies / moves / deletes it with the note):
+  // FX long effects and FX chip key sounds {name: [[L…], [R…]]}
+  ae_fx: "lanes", fx_se: "lanes",
 };
+// kinds that belong to notes / LASER themselves, so they always go with them
+const ATTACHED = { notes: ["ae_fx", "fx_se"], lasers: ["slam_type"] };
 const BEAT_KEYS = { scroll_speed: true, stop: true };
 function extraRoot(key, create) {
   if (BEAT_KEYS[key]) {
@@ -1941,6 +1948,7 @@ function extraLists(key, root) {
   const shape = EXTRA_SHAPE[key];
   if (shape === "list") return [[[], root]];
   if (shape === "names" || shape === "ys") return Object.entries(root).map(([n, l]) => [[n], l]);
+  if (shape === "lanes") return Object.entries(root).flatMap(([n, lanes]) => [0, 1].map((i) => [[n, i], (lanes[i] ??= [])]));
   return Object.entries(root).flatMap(([n, ps]) => Object.entries(ps).map(([q, l]) => [[n, q], l]));
 }
 function extraTake(key, pred, remove) {
@@ -1960,6 +1968,8 @@ function extraTake(key, pred, remove) {
         if (EXTRA_SHAPE[key] === "params") {
           for (const [q, l] of Object.entries(v)) if (!l.length) delete v[q];
           if (!Object.keys(v).length) delete root[n];
+        } else if (EXTRA_SHAPE[key] === "lanes") {
+          if (v.every((l) => !l?.length)) delete root[n];
         } else if (!v.length) delete root[n];
       }
     extraDirty(key);
@@ -1968,14 +1978,88 @@ function extraTake(key, pred, remove) {
 }
 function extraPut({ key, sub, item }, y) {
   let o = extraRoot(key, true);
-  for (let i = 0; i < sub.length; i++) o = o[sub[i]] ??= i === sub.length - 1 ? [] : {};
+  if (EXTRA_SHAPE[key] === "lanes") {
+    const lanes = (o[sub[0]] ??= [[], []]);
+    o = lanes[sub[1]] ??= [];
+  } else for (let i = 0; i < sub.length; i++) o = o[sub[i]] ??= i === sub.length - 1 ? [] : {};
   const same = o.findIndex((it) => itemY(it) === y);
   if (same >= 0) o.splice(same, 1);
   o.push(withY(item, y));
   o.sort((a, b) => itemY(a) - itemY(b));
   extraDirty(key);
 }
-const selExtraKeys = () => (selection?.kinds ? [...selection.kinds].filter((k) => EXTRA_SHAPE[k]) : []);
+const selExtraKeys = () => {
+  const keys = new Set(selection?.kinds ? [...selection.kinds].filter((k) => EXTRA_SHAPE[k]) : []);
+  for (const [k, list] of Object.entries(ATTACHED)) if (selHas(k)) for (const a of list) keys.add(a);
+  return [...keys];
+};
+// the range an extra kind is taken from: 직각음 go with their LASER sections, which may run past the range
+// FX lane data (효과·효과음) for one FX note: move it to another lane / time, or drop it (to = null)
+function fxAttachMove(lane, y, to) {
+  for (const key of ATTACHED.notes) {
+    const root = extraRoot(key, false);
+    if (!root) continue;
+    let hit = false;
+    for (const lanes of Object.values(root)) {
+      const list = lanes[lane];
+      const i = list?.findIndex((it) => itemY(it) === y) ?? -1;
+      if (i < 0) continue;
+      const [item] = list.splice(i, 1);
+      hit = true;
+      if (to) {
+        const dst = (lanes[to.lane] ??= []);
+        dst.push(withY(item, to.y));
+        dst.sort((a, b) => itemY(a) - itemY(b));
+      }
+    }
+    if (hit) {
+      for (const [n, lanes] of Object.entries(root)) if (lanes.every((l) => !l?.length)) delete root[n];
+      extraDirty(key);
+    }
+  }
+}
+// in the selection, FX lane data follows a lane permutation (좌우 반전 / 랜덤 배치)
+function fxAttachRemap(map) {
+  for (const key of ATTACHED.notes) {
+    const root = extraRoot(key, false);
+    if (!root) continue;
+    for (const lanes of Object.values(root)) {
+      const keep = [0, 1].map((i) => (lanes[i] ?? []).filter((it) => !inSel(itemY(it))));
+      const take = [0, 1].map((i) => (lanes[i] ?? []).filter((it) => inSel(itemY(it))));
+      for (const i of [0, 1]) lanes[i] = [...keep[i], ...take[map.indexOf(i)]].sort((a, b) => itemY(a) - itemY(b));
+    }
+    extraDirty(key);
+  }
+}
+// 직각음 sit on a 직각 point: drop the ones whose 직각 is gone, move the ones whose 직각 moved
+function slamSoundsMove(from, to) {
+  const root = extraRoot("slam_type", false);
+  if (!root) return;
+  for (const list of Object.values(root)) for (let i = 0; i < list.length; i++) if (itemY(list[i]) === from) list[i] = withY(list[i], to);
+  extraDirty("slam_type");
+}
+function slamSoundsPrune() {
+  const root = extraRoot("slam_type", false);
+  if (!root) return;
+  const slams = new Set();
+  for (const sec of doc.lasers.flat()) {
+    const pts = absPts(sec);
+    for (let i = 1; i < pts.length; i++) if (pts[i].y === pts[i - 1].y) slams.add(pts[i].y);
+  }
+  let changed = false;
+  for (const [n, list] of Object.entries(root)) {
+    const kept = list.filter((it) => slams.has(itemY(it)));
+    if (kept.length !== list.length) changed = true;
+    if (kept.length) root[n] = kept;
+    else delete root[n];
+  }
+  if (changed) extraDirty("slam_type");
+}
+function selPred(key) {
+  if (key !== "slam_type") return inSel;
+  const secs = doc.lasers.flat().filter((sec) => inSel(sec.y));
+  return (y) => inSel(y) || secs.some((sec) => y >= sec.y && y <= sectionEnd(sec));
+}
 let clipboard = null; // { len, notes: {bt, fx}, lasers } relative to 0
 // 선택 도구: tap a note or a LASER point = select just that (↑↓ one snap step, ←→ one lane / one knob step,
 // 삭제); tap empty = clear; press-and-drag = select a time range.
@@ -2042,6 +2126,7 @@ function movePick(dy, dx) {
     }
     target.push({ y: ny, l: n.l });
     target.sort((a, b) => a.y - b.y);
+    if (live.kind === "fx") fxAttachMove(live.lane, n.y, { lane, y: ny });
     pick = { ...pick, lane, y: ny };
   } else {
     const { sec, idx } = live;
@@ -2057,6 +2142,7 @@ function movePick(dy, dx) {
       const lo2 = Math.max(...idxs.map((i) => (i > 0 && !idxs.includes(i - 1) ? pts[i - 1].y : -Infinity)));
       const hi2 = Math.min(...idxs.map((i) => (i + 1 < pts.length && !idxs.includes(i + 1) ? pts[i + 1].y : Infinity)));
       if (ny <= lo2 || ny >= hi2 || ny < 0) return;
+      if (pair.length) slamSoundsMove(p.y, ny);
       for (const i of idxs) pts[i].y = ny;
       void lo;
       void hi;
@@ -2088,6 +2174,7 @@ function deletePick() {
   } else {
     const before = snapshot();
     live.arr.splice(live.arr.indexOf(live.n), 1);
+    if (live.kind === "fx") fxAttachMove(live.lane, live.n.y, null);
     commit(before);
   }
   pick = null;
@@ -2107,13 +2194,13 @@ function copySel() {
     lasers: doc.lasers.map((side) =>
       ls ? side.filter((sec) => inSel(sec.y)).map((sec) => ({ y: sec.y - selection.a, w: sec.w, pts: JSON.parse(JSON.stringify(sec.pts)) })) : [],
     ),
-    extra: selExtraKeys().flatMap((k) => extraTake(k, inSel, false).map((e) => ({ ...e, y: itemY(e.item) - selection.a }))),
+    extra: selExtraKeys().flatMap((k) => extraTake(k, selPred(k), false).map((e) => ({ ...e, y: itemY(e.item) - selection.a }))),
   };
 }
 function deleteSel() {
   if (selHas("notes")) for (const kind of ["bt", "fx"]) doc.notes[kind] = doc.notes[kind].map((lane) => lane.filter((n) => !inSel(n.y)));
   if (selHas("lasers")) doc.lasers = doc.lasers.map((side) => side.filter((sec) => !inSel(sec.y)));
-  for (const k of selExtraKeys()) extraTake(k, inSel, true);
+  for (const k of selExtraKeys()) extraTake(k, selPred(k), true);
   active = null;
 }
 function pasteAt(at) {
@@ -2224,6 +2311,7 @@ $("sMirror").onclick = () => {
   if (selHas("notes")) {
     doc.notes.bt = doc.notes.bt.map((lane, i) => [...keep(lane), ...bt[3 - i]].sort((a, b) => a.y - b.y));
     doc.notes.fx = doc.notes.fx.map((lane, i) => [...keep(lane), ...fx[1 - i]].sort((a, b) => a.y - b.y));
+    fxAttachRemap([1, 0]);
   }
   const ls = doc.lasers.map((side) => side.filter((sec) => selHas("lasers") && inSel(sec.y)));
   if (selHas("lasers")) doc.lasers = doc.lasers.map((side, k) =>
@@ -2293,6 +2381,11 @@ $("sRandom").onclick = () => {
     doc.notes[kind] = doc.notes[kind].map((lane, i) =>
       [...lane.filter((x) => !inSel(x.y)), ...taken[perm[i]]].sort((a, b) => a.y - b.y),
     );
+    if (kind === "fx") {
+      const map = [];
+      perm.forEach((src, dst) => (map[src] = dst));
+      fxAttachRemap(map);
+    }
   }
   commit(before);
 };
