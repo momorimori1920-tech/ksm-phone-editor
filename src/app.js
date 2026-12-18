@@ -3378,8 +3378,8 @@ function camAt(key, pulse) {
 }
 // Values written on the chart as K-Shoot Editor shows them with every layer on (measured from its screen):
 // a 1px line from 0.88 lane left of the lanes to 0.88 lane right of them, and the value just above the line, starting at the line's left end. Several at one height stack upwards.
-// colours: exact from KSE PNG captures, except zoom_side / center_split (read from a JPEG capture, ±10)
-const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
+// colours: exact from KSE PNG captures (time_sig still from a JPEG capture)
+const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", rotation_deg: "#50c8b4", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
 const TILT_WORD = { zero: "ZERO", normal: "NORMAL", bigger: "BIGGER", biggest: "BIGGEST", keep_normal: "KEEP(NOR)", keep_bigger: "KEEP(ER)", keep_biggest: "KEEP(EST)" };
 const LASER_AE_SHORT = { peaking_filter: "PEAK", high_pass_filter: "HPF", low_pass_filter: "LPF", bitcrusher: "BITC" };
 function paintKseValues(left, right, laneW) {
@@ -3398,7 +3398,11 @@ function paintKseValues(left, right, laneW) {
   const num = (x) => String(Math.round(x * 1000) / 1000);
   if (shown("zoomSide") && !camOff) for (const [y, v] of camGet("zoom_side", false) ?? []) tags.push([y, "zoom_side", `S:${two(v, (x) => Math.round(x))}`]);
   if (shown("centerSplit") && !camOff) for (const [y, v] of camGet("center_split", false) ?? []) tags.push([y, "center_split", `C:${two(v, (x) => Math.round(x))}`]);
-  if (shown("laserGain") && view.tool !== "ae") for (const [y, v] of camGet("ae_laser_gain", false) ?? []) tags.push([y, "gain", String(Math.round(v * 100))]);
+  if (shown("rotation") && !camOff) for (const [y, v] of camGet("rotation_deg", false) ?? []) tags.push([y, "rotation_deg", `R:${two(v, (x) => Math.round(x))}`]);
+  if (shown("laserGain") && view.tool !== "ae") {
+    const gains = camGet("ae_laser_gain", false) ?? [];
+    for (const [y, v] of gains.length ? gains : [[0, 0.5]]) tags.push([y, "gain", String(Math.round(v * 100))]); // KSE shows the default 50 at the start when unset
+  }
   if (shown("bpm") && view.tool !== "tempo") {
     const bpms = Array.isArray(doc.obj.beat?.bpm) ? doc.obj.beat.bpm : [[0, doc.obj.beat?.bpm ?? 120]];
     for (const [y, v] of bpms) tags.push([y, "bpm", num(v), true]);
@@ -3428,8 +3432,12 @@ function paintKseValues(left, right, laneW) {
   // right column (right-aligned) BPM, then 박자 above it
   const bpmLines = [];
   const stack = new Map();
-  const order = ["param", "ae_laser", "gain", "slam_vol", "zoom_bottom", "zoom_top", "zoom_side", "center_split", "tilt", "bpm", "time_sig"];
-  tags.sort((a, b) => a[0] - b[0] || order.indexOf(a[1]) - order.indexOf(b[1]));
+  const order = ["param", "ae_laser", "gain", "slam_vol", "zoom_bottom", "zoom_top", "zoom_side", "center_split", "rotation_deg", "tilt", "bpm", "time_sig"];
+  // graph mode (KSE): the graphed values go to the bottom of the stack, the chosen one first
+  const graph = graphMode();
+  const front = graph ? [...new Set([$("camParam").value, ...graph.lines.map((l) => l[0])])] : [];
+  const rank = (k) => (front.includes(k) ? front.indexOf(k) - 100 : order.indexOf(k));
+  tags.sort((a, b) => a[0] - b[0] || rank(a[1]) - rank(b[1]));
   for (const [y, kind, text, right] of tags) {
     const sy = Math.round(pulseToY(y));
     if (sy < -size * 6 || sy > H + 4) continue;
@@ -3961,13 +3969,15 @@ $("cdOk").onclick = () => {
 // ---------------------------------------------------------------- graph mode (K-Shoot Editor, measured)
 // With the camera tool on 기울기 / 레인 확대 / 레인 좌우 이동, each column gets a band 6 lanes wide
 // (the 4 lanes and one more on each side) and the value as a 3px line; every point also gets a 1px line
-// across the band. Scale: 기울기 100% = 2.25 lanes, 레인 확대 / 좌우 이동 100 = 1.5 lanes from the middle.
+// across the band. Scale: 기울기 100% = 2.25 lanes, 레인 확대 / 좌우 이동 / 중앙 분리 100 and 회전 각도 100° = 1.5 lanes from the middle.
 // Both 레인 확대 lines show together (상단 over 하단). 다른 것을 흐리게 하는 것은 하지 않음 (사용자 결정).
 const GRAPH = {
   tilt: { band: "#002018", lines: [["tilt", "#00b43c"]], unit: 2.25 },
   zoom_top: { band: "#000418", lines: [["zoom_bottom", "#f06450"], ["zoom_top", "#5064f0"]], unit: 0.015 },
   zoom_bottom: { band: "#000418", lines: [["zoom_bottom", "#f06450"], ["zoom_top", "#5064f0"]], unit: 0.015 },
   zoom_side: { band: "#001800", lines: [["zoom_side", "#78f064"]], unit: 0.015 },
+  center_split: { band: "#02151a", lines: [["center_split", "#64c8f0"]], unit: 0.015 },
+  rotation_deg: { band: "#021515", lines: [["rotation_deg", "#50c8b4"]], unit: 0.015 },
 };
 function graphMode() {
   if (view.tool !== "camera") return null;
