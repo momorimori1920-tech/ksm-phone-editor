@@ -714,7 +714,6 @@ function paint() {
   if (shown("bpm") && view.tool === "tempo") paintBpm(left, right);
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
-  paintCamera(left, right);
   paintSlamTypes(left, laneW);
   paintKseValues(left, right, laneW);
   if ((view.tool === "fxse" || view.tool === "fx") && shown("chipFx")) paintFxSe(left, laneW);
@@ -1429,19 +1428,20 @@ function tapBpm(y) {
   const hit = beat.bpm.findIndex(([by]) => Math.abs(by - yToPulse(y)) < tol);
   const at = hit >= 0 ? beat.bpm[hit][0] : py;
   const cur = hit >= 0 ? beat.bpm[hit][1] : bpmAt(py);
-  const answer = prompt("BPM:", String(cur));
-  if (answer === null) return;
-  const before = snapshot();
-  const v = Number(answer.replace(",", "."));
-  if (answer.trim() === "" || v === 0) {
-    if (hit <= 0 || at === 0) return; // the first BPM stays
-    beat.bpm.splice(hit, 1);
-  } else if (!(v > 0)) return toast("BPM을 확인해 주십시오");
-  else if (hit >= 0) beat.bpm[hit][1] = v;
-  else beat.bpm.push([at, v]);
-  beat.bpm.sort((a, b) => a[0] - b[0]);
-  doc.beatDirty = true;
-  commit(before);
+  // KSE: "BPM" window, BPM: 282.000
+  const input = el("input", { value: Number(cur).toFixed(3), inputMode: "decimal" });
+  const save = (fn) => {
+    const before = snapshot();
+    fn();
+    beat.bpm.sort((a, b) => a[0] - b[0]);
+    doc.beatDirty = true;
+    commit(before);
+  };
+  openSim("BPM", [el("span", { textContent: "BPM:" }), input], () => {
+    const v = Number(input.value.replace(",", "."));
+    if (!(v > 0)) return toast("BPM을 확인해 주십시오"), false;
+    save(() => (hit >= 0 ? (beat.bpm[hit][1] = v) : beat.bpm.push([at, v])));
+  }, hit > 0 && at !== 0 ? () => save(() => beat.bpm.splice(hit, 1)) : null); // the first BPM stays
 }
 function editTimeSig(y) {
   const beat = beatOf();
@@ -1450,23 +1450,22 @@ function editTimeSig(y) {
   let m = measures[0];
   for (const it of measures) if (it.pulse <= p) m = it;
   const hit = beat.time_sig.findIndex(([i]) => i === m.idx);
-  const answer = prompt(`${m.idx + 1} 박자`, `${m.sig[0]}/${m.sig[1]}`);
-  if (answer === null) return;
-  const before = snapshot();
-  if (answer.trim() === "") {
-    if (hit <= 0) return;
-    beat.time_sig.splice(hit, 1);
-  } else {
-    const mm = answer.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
-    const n = mm && Number(mm[1]);
-    const d = mm && Number(mm[2]);
-    if (!mm || !(n >= 1 && n <= 99) || ![1, 2, 4, 8, 16, 32, 64].includes(d)) return toast("박자");
-    if (hit >= 0) beat.time_sig[hit][1] = [n, d];
-    else beat.time_sig.push([m.idx, [n, d]]);
-  }
-  beat.time_sig.sort((a, b) => a[0] - b[0]);
-  doc.beatDirty = true;
-  commit(before);
+  // KSE: "박자" window, 분자 (n): / 분모 (d):
+  const nIn = el("input", { value: String(m.sig[0]), inputMode: "numeric" });
+  const dIn = el("input", { value: String(m.sig[1]), inputMode: "numeric" });
+  const save = (fn) => {
+    const before = snapshot();
+    fn();
+    beat.time_sig.sort((a, b) => a[0] - b[0]);
+    doc.beatDirty = true;
+    commit(before);
+  };
+  openSim("박자", [el("span", { textContent: "분자 (n):" }), nIn, el("span", { textContent: "분모 (d):" }), dIn], () => {
+    const n = Number(nIn.value);
+    const d = Number(dIn.value);
+    if (!(Number.isInteger(n) && n >= 1 && n <= 99) || ![1, 2, 4, 8, 16, 32, 64].includes(d)) return toast("박자"), false;
+    save(() => (hit >= 0 ? (beat.time_sig[hit][1] = [n, d]) : beat.time_sig.push([m.idx, [n, d]])));
+  }, hit > 0 ? () => save(() => beat.time_sig.splice(hit, 1)) : null);
 }
 function paintBpm(left, right) {
   const bpms = Array.isArray(doc.obj.beat?.bpm) ? doc.obj.beat.bpm : [[0, doc.obj.beat?.bpm ?? 120]];
@@ -1726,9 +1725,13 @@ $("dlOk").onclick = () => {
   $("delaySheet").classList.add("hidden");
 };
 $("volBtn").onclick = () => {
-  const a = prompt("재생 볼륨 (%)", String(Math.round(playOpt.vol * 100)));
-  const v = Number(a);
-  if (a !== null && v >= 0 && v <= 100) playOpt.vol = v / 100;
+  $("menu").classList.add("hidden");
+  const input = el("input", { value: String(Math.round(playOpt.vol * 100)), inputMode: "numeric" });
+  openSim("재생 볼륨", [el("span", { textContent: "악곡 볼륨 (%):" }), input], () => {
+    const v = Number(input.value);
+    if (!(v >= 0 && v <= 100)) return toast("악곡 볼륨 (%):"), false;
+    playOpt.vol = v / 100;
+  });
 };
 $("zoomResetBtn").onclick = () => {
   view.zoom = 0.25;
@@ -1835,11 +1838,16 @@ $("previewBtn").onclick = () => {
   toast(`${ms} ms`);
 };
 $("saveAsBtn").onclick = () => {
-  const a = prompt("다른 이름으로 저장", doc.name);
-  if (!a || !a.trim()) return;
-  doc.name = a.trim().endsWith(".kson") ? a.trim() : `${a.trim()}.kson`;
-  if (doc.remote) doc.remote = { ...doc.remote, name: doc.name };
-  $("saveBtn").click();
+  $("menu").classList.add("hidden");
+  const input = el("input", { value: doc.name });
+  openSim("다른 이름으로 저장", [el("span", { textContent: "파일 이름:" }), input], () => {
+    const a = input.value.trim();
+    if (!a) return false;
+    doc.name = a.endsWith(".kson") ? a : `${a}.kson`;
+    if (doc.remote) doc.remote = { ...doc.remote, name: doc.name };
+    closeSim();
+    $("saveBtn").click();
+  });
 };
 $("playBtn").onclick = () => {
   $("menu").classList.add("hidden");
@@ -2560,29 +2568,11 @@ function tapStop(y) {
   commit(before);
 }
 function tapSpeed(y) {
-  const b = beatOf();
-  b.scroll_speed ??= [[0, 1.0]];
+  const list = doc.obj.beat?.scroll_speed ?? [];
   const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
   const tol = 14 / view.zoom;
-  const hit = b.scroll_speed.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < tol);
-  const valOf = (v) => (Array.isArray(v) ? v[1] : v);
-  let cur = 1;
-  for (const [sy, v] of b.scroll_speed) if (sy <= py) cur = valOf(v);
-  const answer = prompt("채보 속도", String(hit >= 0 ? valOf(b.scroll_speed[hit][1]) : cur));
-  if (answer === null) return;
-  const before = snapshot();
-  const v = Number(answer.replace(",", "."));
-  if (answer.trim() === "") {
-    if (hit <= 0) return;
-    b.scroll_speed.splice(hit, 1);
-  } else if (!Number.isFinite(v)) return toast("채보 속도");
-  else if (hit >= 0) {
-    const old = b.scroll_speed[hit][1];
-    b.scroll_speed[hit][1] = Array.isArray(old) ? [old[0], v] : v;
-  } else b.scroll_speed.push([py, v]);
-  b.scroll_speed.sort((p, q) => p[0] - q[0]);
-  doc.beatDirty = true;
-  commit(before);
+  const hit = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < tol);
+  openCamDlg("scroll_speed", py, hit);
 }
 function paintStopsAndSpeed(left, right) {
   const b = doc.obj.beat ?? {};
@@ -2953,67 +2943,105 @@ function aeNames(kind) {
   const own = Array.isArray(defs) ? defs.map((d) => d[0]) : Object.keys(defs ?? {});
   return [...own, ...AE_PRESETS];
 }
+// KSE windows: 파라미터 변경 = 이펙트 / 파라미터 / 값 (+ 제거); 종류 = 이펙트 list; 강도 = 강도 (%).
+function aeChoices(kind) {
+  const defs = getObjPath(doc.obj, ["audio", "audio_effect", kind, "def"]);
+  const own = Array.isArray(defs) ? defs.map((d) => [d[0], d[0], d[1]?.type, d[1]?.v ?? {}]) : Object.entries(defs ?? {}).map(([n, d]) => [n, n, d?.type, d?.v ?? {}]);
+  return [...AE_PRESET_LIST[kind].map(([label, type]) => [label, type, type, {}]), ...own]; // [label, name, type, own values]
+}
 function tapAe(x, y) {
   const key = $("aeParam").value;
-  const before = snapshot();
+  const title = $("aeParam").selectedOptions[0].textContent;
+  const near = (sy) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom;
+  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
   if (key.endsWith("_param")) {
-    // 파라미터 변경: "이름 파라미터=값" at a height; tap one to edit, empty answer deletes it
     const kind = key === "ae_fx_param" ? "fx" : "laser";
-    const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
     const pc = camGet(key, false) ?? {};
     let cur = null;
     for (const [name, params] of Object.entries(pc))
       for (const [param, list] of Object.entries(params)) {
-        const i = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+        const i = list.findIndex(([sy]) => near(sy));
         if (i >= 0) cur = { name, param, i, y: list[i][0], value: list[i][1] };
       }
-    const answer = prompt(`${$("aeParam").selectedOptions[0].textContent}\n이름 파라미터=값\n${aeNames(kind).join(", ")}`, cur ? `${cur.name} ${cur.param}=${cur.value}` : "");
-    if (answer === null) return;
-    const all = camGet(key, true);
-    if (cur) {
-      all[cur.name][cur.param].splice(cur.i, 1);
-      if (!all[cur.name][cur.param].length) delete all[cur.name][cur.param];
-      if (!Object.keys(all[cur.name]).length) delete all[cur.name];
-    }
-    if (answer.trim()) {
-      const m = answer.trim().match(/^(\S+)\s+([\w]+)\s*=\s*(.+)$/);
-      if (!m) {
-        restore(before);
-        return toast("이름 파라미터=값");
+    const choices = aeChoices(kind);
+    if (cur && !choices.some((c) => c[1] === cur.name)) choices.push([cur.name, cur.name, cur.name, {}]);
+    const eff = el("select");
+    eff.replaceChildren(...choices.map(([label, name]) => new Option(label, name)));
+    eff.value = cur?.name ?? choices[0][1];
+    const par = el("select");
+    const val = el("input");
+    const fill = (keepParam) => {
+      const c = choices.find((q) => q[1] === eff.value);
+      const params = AE_TYPES[c?.[2]] ?? [];
+      par.replaceChildren(...params.map(([n, unit]) => new Option(`${n} (${unit})`, n)));
+      if (keepParam && params.some((q) => q[0] === keepParam)) par.value = keepParam;
+      const pd = params.find((q) => q[0] === par.value);
+      val.value = String(c?.[3]?.[par.value] ?? pd?.[2] ?? "");
+    };
+    eff.onchange = () => fill(par.value);
+    par.onchange = () => fill(par.value);
+    fill(cur?.param);
+    if (cur) val.value = String(cur.value);
+    const save = (keep) => {
+      const before = snapshot();
+      const all = camGet(key, true);
+      if (cur) {
+        all[cur.name][cur.param].splice(cur.i, 1);
+        if (!all[cur.name][cur.param].length) delete all[cur.name][cur.param];
+        if (!Object.keys(all[cur.name]).length) delete all[cur.name];
       }
-      const at = cur ? cur.y : py;
-      const list = ((all[m[1]] ??= {})[m[2]] ??= []);
-      const same = list.findIndex(([sy]) => sy === at);
-      if (same >= 0) list.splice(same, 1);
-      list.push([at, m[3].trim()]);
-      list.sort((a, b) => a[0] - b[0]);
-    }
-    markCam(key);
-    commit(before);
+      if (keep) {
+        const at = cur ? cur.y : py;
+        const list = ((all[eff.value] ??= {})[par.value] ??= []);
+        const same = list.findIndex(([sy]) => sy === at);
+        if (same >= 0) list.splice(same, 1);
+        list.push([at, val.value.trim()]);
+        list.sort((a, b) => a[0] - b[0]);
+      }
+      markCam(key);
+      commit(before);
+    };
+    openSim(title, [el("span", { textContent: "이펙트:" }), eff, el("span", { textContent: "파라미터:" }), par, el("span", { textContent: "값:" }), val], () => {
+      if (!par.value || !val.value.trim()) return toast("값:"), false;
+      save(true);
+    }, cur ? () => save(false) : null, "제거");
     return;
   }
   if (key === "ae_laser_gain") {
     // LASER 오디오 이펙트 강도 (audio_effect.laser.legacy.filter_gain, 0-1 shown in %)
-    const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
     const list = camGet(key, false) ?? [];
-    const hit = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
-    const answer = prompt("강도 (%):", hit >= 0 ? String(Math.round(list[hit][1] * 100)) : "50");
-    if (answer === null) return;
+    const hit = list.findIndex(([sy]) => near(sy));
     const at = hit >= 0 ? list[hit][0] : py;
-    const arr = camGet(key, true);
-    if (hit >= 0) arr.splice(hit, 1);
-    if (answer.trim()) {
-      const v = Number(answer.replace(",", "."));
-      if (!(v >= 0 && v <= 100)) return restore(before), toast("강도 (%):");
-      const same = arr.findIndex(([sy]) => sy === at);
-      if (same >= 0) arr.splice(same, 1);
-      arr.push([at, v / 100]);
-      arr.sort((a, b) => a[0] - b[0]);
-    }
-    markCam(key);
-    commit(before);
+    const input = el("input", { value: String(Math.round((hit >= 0 ? list[hit][1] : 0.5) * 100)), inputMode: "numeric" });
+    const save = (v) => {
+      const before = snapshot();
+      const arr = camGet(key, true);
+      if (hit >= 0) arr.splice(hit, 1);
+      if (v !== null) {
+        const same = arr.findIndex(([sy]) => sy === at);
+        if (same >= 0) arr.splice(same, 1);
+        arr.push([at, v / 100]);
+        arr.sort((a, b) => a[0] - b[0]);
+      }
+      markCam(key);
+      commit(before);
+    };
+    openSim(title, [el("span", { textContent: "강도 (%):" }), input], () => {
+      const v = Number(input.value.replace(",", "."));
+      if (!(v >= 0 && v <= 100)) return toast("강도 (%):"), false;
+      save(v);
+    }, hit >= 0 ? () => save(null) : null);
     return;
   }
+  const kind = key === "ae_fx" ? "fx" : "laser";
+  const pick1 = (cur, onSave) => {
+    const choices = aeChoices(kind);
+    if (cur && !choices.some((c) => c[1] === cur)) choices.push([cur, cur]);
+    const eff = el("select");
+    eff.replaceChildren(new Option("(없음)", ""), ...choices.map(([label, name]) => new Option(label, name)));
+    eff.value = cur ?? choices[0][1];
+    openSim(title, [el("span", { textContent: "이펙트:" }), eff], () => onSave(eff.value));
+  };
   if (key === "ae_fx") {
     const { left, laneW } = lanesBox();
     const col = Math.floor((x - left) / laneW);
@@ -3036,38 +3064,37 @@ function tapAe(x, y) {
         at = Array.isArray(lanes[lane][i]) ? lanes[lane][i][0] : lanes[lane][i];
       }
     }
-    const answer = prompt(`FX 오디오 이펙트\n${aeNames("fx").join(", ")}`, cur?.name ?? "");
-    if (answer === null) return;
-    const evs = camGet("ae_fx", true);
-    let keep = null;
-    if (cur) keep = evs[cur.name][lane].splice(cur.i, 1)[0];
-    const name = answer.trim();
-    if (name) {
-      const lanes = (evs[name] ??= [[], []]);
-      lanes[lane].push(cur && cur.name === name ? keep : at);
-      lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
-    }
-    for (const f of Object.keys(evs)) if (evs[f].every((l) => !l?.length)) delete evs[f];
-    markCam("ae_fx");
-    commit(before);
-    return;
+    return pick1(cur?.name ?? null, (name) => {
+      const before = snapshot();
+      const evs = camGet("ae_fx", true);
+      let keep = null;
+      if (cur) keep = evs[cur.name][lane].splice(cur.i, 1)[0];
+      if (name) {
+        const lanes = (evs[name] ??= [[], []]);
+        lanes[lane].push(cur && cur.name === name ? keep : at);
+        lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
+      }
+      for (const f of Object.keys(evs)) if (evs[f].every((l) => !l?.length)) delete evs[f];
+      markCam("ae_fx");
+      commit(before);
+    });
   }
-  const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
   const ev = camGet("ae_laser", false) ?? {};
   let curName = null;
   let at = py;
   for (const [name, ys] of Object.entries(ev)) {
-    const yy = ys.find((sy) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
+    const yy = ys.find((sy) => near(sy));
     if (yy !== undefined) [curName, at] = [name, yy];
   }
-  const answer = prompt(`LASER 오디오 이펙트\n${aeNames("laser").join(", ")}`, curName ?? "");
-  if (answer === null) return;
-  const evs = camGet("ae_laser", true);
-  if (curName) evs[curName] = evs[curName].filter((sy) => sy !== at);
-  if (answer.trim()) (evs[answer.trim()] ??= []).push(at), evs[answer.trim()].sort((a, b) => a - b);
-  for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
-  markCam("ae_laser");
-  commit(before);
+  pick1(curName, (name) => {
+    const before = snapshot();
+    const evs = camGet("ae_laser", true);
+    if (curName) evs[curName] = evs[curName].filter((sy) => sy !== at);
+    if (name) (evs[name] ??= []).push(at), evs[name].sort((a, b) => a - b);
+    for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
+    markCam("ae_laser");
+    commit(before);
+  });
 }
 // Row of imgs/editor/lnote.gif for a long FX note, by its audio effect type (K-Shoot Editor colours):
 // 0 none (orange), then retrigger, gate, flanger, pitch_shift, bitcrusher, phaser, wobble, tapestop, echo,
@@ -3158,21 +3185,34 @@ function tapFxSe(x, y) {
   if (!note) return toast("칩 FX 노트");
   const cur = fxSeAt(lane, note.y);
   const files = Object.keys(doc.songFiles ?? {}).filter((f) => /\.(wav|ogg|mp3)$/i.test(f) && f !== doc.audioName);
-  const answer = prompt(`칩 FX 효과음 (파일명 볼륨%)${files.length ? `\n${files.join(", ")}` : ""}`, cur ? `${cur.file} ${Math.round(cur.vol * 100)}` : "");
-  if (answer === null) return;
-  const before = snapshot();
-  const ev = camGet("fx_se", true);
-  if (cur) ev[cur.file][lane].splice(cur.i, 1);
-  const m = answer.trim().match(/^(.+?)(?:\s+(\d+))?$/);
-  if (answer.trim() && m) {
-    const vol = m[2] ? Number(m[2]) / 100 : 1;
-    const lanes = (ev[m[1]] ??= [[], []]);
-    lanes[lane].push(vol === 1 ? note.y : [note.y, { vol }]);
-    lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
-  }
-  for (const f of Object.keys(ev)) if (ev[f].every((l) => !l?.length)) delete ev[f];
-  markCam("fx_se");
-  commit(before);
+  if (cur && !files.includes(cur.file)) files.push(cur.file);
+  if (!files.length) return toast("서버 보관함 곡 폴더에 효과음 파일이 없습니다");
+  const snd = el("select");
+  snd.replaceChildren(...files.map((f) => new Option(f, f)));
+  snd.value = cur?.file ?? files[0];
+  const play = el("button", { textContent: "▶" });
+  play.onclick = () => doc.songFiles?.[snd.value] && new Audio(doc.songFiles[snd.value]).play().catch(() => {});
+  const box = el("div", { className: "simsnd" });
+  box.append(snd, play);
+  const vol = el("input", { value: String(Math.round((cur?.vol ?? 1) * 100)), inputMode: "numeric" });
+  const save = (file, v) => {
+    const before = snapshot();
+    const ev = camGet("fx_se", true);
+    if (cur) ev[cur.file][lane].splice(cur.i, 1);
+    if (file) {
+      const lanes = (ev[file] ??= [[], []]);
+      lanes[lane].push(v === 1 ? note.y : [note.y, { vol: v }]);
+      lanes[lane].sort((a, b) => (Array.isArray(a) ? a[0] : a) - (Array.isArray(b) ? b[0] : b));
+    }
+    for (const f of Object.keys(ev)) if (ev[f].every((l) => !l?.length)) delete ev[f];
+    markCam("fx_se");
+    commit(before);
+  };
+  openSim("칩 FX 효과음", [el("span", { textContent: "사운드:" }), box, el("span", { textContent: "볼륨 (%):" }), vol], () => {
+    const v = Number(vol.value);
+    if (!(v >= 0 && v <= 100)) return toast("볼륨 (%):"), false;
+    save(snd.value, v / 100);
+  }, cur ? () => save(null) : null);
 }
 function paintFxSe(left, laneW) {
   const ev = camGet("fx_se", false);
@@ -3193,29 +3233,54 @@ function paintFxSe(left, laneW) {
 $("slamParam").onchange = () => draw();
 // 직각음 종류 지정: a slam at that height plays down / up / swing / mute or a file of the song.
 // 직각음 볼륨 변경: volume in % from that point (kson stores 0-1).
+// small KSE-style windows (직각음 볼륨 / 직각음 종류 / 주석) instead of the browser prompt
+let simDlg = null;
+function openSim(title, rows, ok, del, delLabel = "삭제") {
+  simDlg = { ok, del };
+  $("simTitle").textContent = title;
+  $("simBody").replaceChildren(...rows);
+  $("simDel").textContent = delLabel;
+  $("simDel").classList.toggle("hidden", !del);
+  $("simDlg").classList.remove("hidden");
+}
+const closeSim = () => {
+  $("simDlg").classList.add("hidden");
+  simDlg = null;
+};
+$("simCancel").onclick = closeSim;
+$("simOk").onclick = () => simDlg && simDlg.ok() !== false && closeSim();
+$("simDel").onclick = () => {
+  simDlg?.del();
+  closeSim();
+};
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+const SLAM_BUILTIN = ["down", "up", "swing", "mute"];
 function tapSlam(y) {
   const key = $("slamParam").value;
   const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
   const near = (sy) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom;
   if (key === "slam_vol") {
+    // KSE: 직각음 볼륨 / 볼륨: 50%
     const list = camGet("slam_vol", false) ?? [];
     const hit = list.findIndex(([sy]) => near(sy));
-    const answer = prompt("직각음 볼륨 (%)", hit >= 0 ? String(Math.round(list[hit][1] * 100)) : "50");
-    if (answer === null) return;
-    const before = snapshot();
-    const arr = camGet("slam_vol", true);
-    const v = Number(answer.replace(",", "."));
-    if (answer.trim() === "") {
-      if (hit < 0) return;
-      arr.splice(hit, 1);
-    } else if (!(v >= 0 && v <= 100)) return toast("직각음 볼륨");
-    else if (hit >= 0) arr[hit][1] = v / 100;
-    else arr.push([py, v / 100]);
-    arr.sort((a, b) => a[0] - b[0]);
-    markCam("slam_vol");
-    commit(before);
+    // a new one starts at 50% (as KSE)
+    const input = el("input", { value: `${Math.round((hit >= 0 ? list[hit][1] : 0.5) * 100)}%`, inputMode: "numeric" });
+    const save = (fn) => {
+      const before = snapshot();
+      const arr = camGet("slam_vol", true);
+      fn(arr);
+      arr.sort((a, b) => a[0] - b[0]);
+      markCam("slam_vol");
+      commit(before);
+    };
+    openSim("직각음 볼륨", [el("span", { textContent: "볼륨:" }), input], () => {
+      const v = Number(input.value.replace("%", "").replace(",", ".").trim());
+      if (!(v >= 0 && v <= 100)) return toast("직각음 볼륨"), false;
+      save((arr) => (hit >= 0 ? (arr[hit][1] = v / 100) : arr.push([py, v / 100])));
+    }, hit >= 0 ? () => save((arr) => arr.splice(hit, 1)) : null);
     return;
   }
+  // KSE: 직각음 종류 / 사운드: 기본값, down, up, swing, mute, the song folder's sound files / ▶ (listen)
   const ev = camGet("slam_type", false) ?? {};
   let hitName = null;
   let hitY = py;
@@ -3223,33 +3288,52 @@ function tapSlam(y) {
     const yy = ys.find((sy) => near(sy));
     if (yy !== undefined) [hitName, hitY] = [name, yy];
   }
-  const answer = prompt("직각음 종류 (down / up / swing / mute / 파일명)", hitName ?? "down");
-  if (answer === null) return;
-  const before = snapshot();
-  const evs = camGet("slam_type", true);
-  if (hitName) evs[hitName] = evs[hitName].filter((sy) => sy !== hitY);
-  if (answer.trim()) (evs[answer.trim()] ??= []).push(hitY), evs[answer.trim()].sort((a, b) => a - b);
-  for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
-  markCam("slam_type");
-  commit(before);
+  const files = Object.keys(doc.songFiles ?? {}).filter((f) => /\.(wav|ogg|mp3)$/i.test(f) && f !== doc.audioName).sort();
+  const names = ["", ...SLAM_BUILTIN, ...files];
+  if (hitName && !names.includes(hitName)) names.push(hitName);
+  const sel = el("select");
+  sel.replaceChildren(...names.map((n) => new Option(n || "기본값", n)));
+  sel.value = hitName ?? "";
+  const play = el("button", { textContent: "▶" });
+  play.onclick = () => {
+    const n = sel.value;
+    const builtIn = { down: "chokkaku_down", up: "chokkaku_up", swing: "chokkaku_swing", mute: "chokkaku_mute" }[n];
+    const url = builtIn ? `skin/se/${builtIn}.wav` : (n && doc.songFiles?.[n]) || "skin/se/chokkaku.wav";
+    new Audio(url).play().catch(() => {});
+  };
+  const box = el("div", { className: "simsnd" });
+  box.append(sel, play);
+  const save = (name) => {
+    const before = snapshot();
+    const evs = camGet("slam_type", true);
+    if (hitName) evs[hitName] = evs[hitName].filter((sy) => sy !== hitY);
+    if (name) (evs[name] ??= []).push(hitY), evs[name].sort((a, b) => a - b);
+    for (const n of Object.keys(evs)) if (!evs[n].length) delete evs[n];
+    markCam("slam_type");
+    commit(before);
+  };
+  openSim("직각음 종류", [el("span", { textContent: "사운드:" }), box], () => save(sel.value), hitName ? () => save("") : null);
 }
-// 주석: tap = insert / edit (editor.comment), empty answer deletes. Shown in every tool.
+// 주석: tap = insert / edit (editor.comment) in a KSE-like window (text box, 확인 / 취소; 삭제 for an existing one).
 function tapComment(y) {
   const py = snap(measureStarts(doc.obj, chartEnd()), yToPulse(y), view.grid);
   const list = camGet("comment", false) ?? [];
   const hit = list.findIndex(([sy]) => Math.abs(sy - yToPulse(y)) < 14 / view.zoom);
-  const answer = prompt("주석", hit >= 0 ? list[hit][1] : "");
-  if (answer === null) return;
-  const before = snapshot();
-  const arr = camGet("comment", true);
-  if (answer.trim() === "") {
-    if (hit < 0) return;
-    arr.splice(hit, 1);
-  } else if (hit >= 0) arr[hit][1] = answer;
-  else arr.push([py, answer]);
-  arr.sort((a, b) => a[0] - b[0]);
-  markCam("comment");
-  commit(before);
+  const text = el("textarea", { value: hit >= 0 ? list[hit][1] : "" });
+  const save = (fn) => {
+    const before = snapshot();
+    const arr = camGet("comment", true);
+    fn(arr);
+    arr.sort((a, b) => a[0] - b[0]);
+    markCam("comment");
+    commit(before);
+  };
+  openSim("주석", [text], () => {
+    const t = text.value;
+    if (!t.trim()) return hit >= 0 ? save((arr) => arr.splice(hit, 1)) : undefined;
+    save((arr) => (hit >= 0 ? (arr[hit][1] = t) : arr.push([py, t])));
+  }, hit >= 0 ? () => save((arr) => arr.splice(hit, 1)) : null);
+  setTimeout(() => text.focus(), 50);
 }
 // 직각음 종류 (KSE): down / up / swing / mute = rows of imgs/editor/chokkakusamples.gif (59x6 each), stretched
 // across the 6-lane band and added; a sound file = a box (fill #435500, edge and name #edff00). Bottom on the line.
@@ -3299,26 +3383,43 @@ function tapCamera(y) {
       const i = list.findIndex(([sy]) => near(sy));
       if (i >= 0) [hitType, hitIdx] = [type, i];
     }
-    const cur = hitType ? `${hitType} ${ev[hitType][hitIdx][1]} ${ev[hitType][hitIdx][2]}` : "spin 1 720";
-    const answer = prompt("회전 이펙트 (spin / half_spin / swing, 방향 1 / -1, 길이)", cur);
-    if (answer === null) return;
-    const before = snapshot();
-    const evs = camGet("spin", true);
-    const at = hitType ? evs[hitType][hitIdx][0] : py;
-    const extra = hitType ? evs[hitType][hitIdx][3] : undefined;
-    if (hitType) evs[hitType].splice(hitIdx, 1);
-    if (answer.trim()) {
-      const m = answer.trim().match(/^(spin|half_spin|swing)\s+(-?1)\s+(\d+)$/);
-      if (!m) {
-        restore(before);
-        return toast("회전 이펙트");
-      }
-      (evs[m[1]] ??= []).push(extra ? [at, Number(m[2]), Number(m[3]), extra] : [at, Number(m[2]), Number(m[3])]);
-      evs[m[1]].sort((a, b) => a[0] - b[0]);
+    // KSE: a tap inserts 회전 이펙트 / 오른쪽 / 길이 960 at once; tapping one opens 종류 / 길이 / 방향 (KSE's 속성)
+    if (!hitType) {
+      const before = snapshot();
+      const evs = camGet("spin", true);
+      (evs.spin ??= []).push([py, 1, 960]);
+      evs.spin.sort((a, b) => a[0] - b[0]);
+      markCam("spin");
+      commit(before);
+      return;
     }
-    for (const t of Object.keys(evs)) if (!evs[t].length) delete evs[t];
-    markCam("spin");
-    commit(before);
+    const it = ev[hitType][hitIdx];
+    const type = el("select");
+    type.replaceChildren(...[["spin", "회전 이펙트"], ["half_spin", "반회전"], ["swing", "용수철 이펙트"]].map(([v, t]) => new Option(t, v)));
+    type.value = hitType;
+    const len = el("input", { value: String(it[2]), inputMode: "numeric" });
+    const dir = el("select");
+    dir.replaceChildren(new Option("왼쪽", "-1"), new Option("오른쪽", "1"));
+    dir.value = String(it[1] < 0 ? -1 : 1);
+    const save = (keep) => {
+      const before = snapshot();
+      const evs = camGet("spin", true);
+      evs[hitType].splice(hitIdx, 1);
+      if (keep) {
+        const l = Math.round(Number(len.value));
+        const item = [it[0], Number(dir.value), l];
+        if (it[3] && type.value === hitType) item.push(it[3]);
+        (evs[type.value] ??= []).push(item);
+        evs[type.value].sort((a, b) => a[0] - b[0]);
+      }
+      for (const t of Object.keys(evs)) if (!evs[t].length) delete evs[t];
+      markCam("spin");
+      commit(before);
+    };
+    openSim("회전 이펙트", [el("span", { textContent: "종류:" }), type, el("span", { textContent: "길이:" }), len, el("span", { textContent: "방향:" }), dir], () => {
+      if (!(Number(len.value) > 0)) return toast("길이"), false;
+      save(true);
+    }, () => save(false));
     return;
   }
   const list = camGet(key, false) ?? [];
@@ -3426,25 +3527,6 @@ function paintKseValues(left, right, laneW) {
   ctx.fillStyle = KSE_TAG.bpm_line;
   for (const sy of bpmLines) ctx.fillRect(x0, sy, x1 - x0, 1);
   ctx.textAlign = "left";
-}
-function paintCamera(left, right) {
-  if (view.tool !== "camera" || graphMode()) return;
-  const key = $("camParam").value;
-  const CAM_LAYER = { rotation_deg: "rotation", zoom_top: "zoomTop", zoom_bottom: "zoomBottom", zoom_side: "zoomSide", center_split: "centerSplit", tilt: "tilt", spin: "spin" };
-  if (!shown(CAM_LAYER[key] ?? key)) return;
-  ctx.font = "bold 10px system-ui";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#ffb347";
-  const mark = (y, label) => {
-    const sy = pulseToY(y);
-    if (sy < -20 || sy > H + 20) return;
-    ctx.fillRect(left, Math.round(sy), right - left, 1);
-    ctx.fillText(label, right - 2, sy + 1);
-  };
-  if (key === "spin") {
-    for (const [type, list] of Object.entries(camGet("spin", false) ?? {})) for (const [y, d, l] of list) mark(y, `${type} ${d} ${l}`);
-  } else for (const it of camGet(key, false) ?? []) mark(it[0], String(camValue(it, key)));
 }
 
 // gentle momentum after a scroll swipe
@@ -3891,20 +3973,39 @@ function camBuild(key, y, st) {
   return st.curve ? [y, v, st.curve] : [y, v];
 }
 let camDlg = null; // { key, at, hit, st }
+// the same KSE window serves 채보 속도 (beat.scroll_speed, written in %: 속도 (%):)
+const dlgK = (key) => (key === "tilt" || key === "scroll_speed" ? 100 : 1);
+function dlgList(key) {
+  if (key !== "scroll_speed") return camGet(key, true);
+  const b = beatOf();
+  return (b.scroll_speed ??= [[0, 1.0]]);
+}
+function dlgMark(key) {
+  if (key === "scroll_speed") doc.beatDirty = true;
+  else markCam(key);
+}
+function speedAt(p) {
+  let cur = 1;
+  for (const it of doc.obj.beat?.scroll_speed ?? []) if (it[0] <= p) cur = Array.isArray(it[1]) ? it[1][1] : it[1];
+  return cur;
+}
 function openCamDlg(key, py, hit) {
-  const list = camGet(key, false) ?? [];
-  const st = hit >= 0 ? camParse(key, list[hit]) : { v: camAt(key, py) };
+  const speed = key === "scroll_speed";
+  const list = speed ? doc.obj.beat?.scroll_speed ?? [] : camGet(key, false) ?? [];
+  const st = hit >= 0 ? camParse(key, list[hit]) : { v: speed ? speedAt(py) : camAt(key, py) };
   if (key === "tilt" && hit < 0) st.v = 0;
   camDlg = { key, at: hit >= 0 ? list[hit][0] : py, hit, st: { ...st } };
-  $("cdTitle").textContent = $("camParam").selectedOptions[0].textContent;
-  $("cdDel").classList.toggle("hidden", hit < 0);
+  $("cdTitle").textContent = speed ? "채보 속도" : $("camParam").selectedOptions[0].textContent;
+  $("cdVL").textContent = speed ? "속도 (%):" : "값:";
+  $("cdVfL").textContent = speed ? "속도 (%)(변경 후):" : "값 (변경 후):";
+  $("cdDel").classList.toggle("hidden", hit < 0 || (speed && list[hit][0] === 0));
   renderCamDlg();
   $("camDlg").classList.remove("hidden");
 }
 function renderCamDlg() {
   const { key, st } = camDlg;
   const tilt = key === "tilt";
-  const k = tilt ? 100 : 1; // 수동 기울기 is written in %
+  const k = dlgK(key); // 수동 기울기 and 채보 속도 are written in %
   $("cdTilt").classList.toggle("hidden", !tilt);
   $("cdAuto").checked = Boolean(st.auto);
   $("cdManual").checked = !st.auto;
@@ -3914,7 +4015,6 @@ function renderCamDlg() {
   if (auto) $("cdType").value = st.auto;
   for (const id of ["cdVL", "cdV", "cdNowL", "cdCurveL"]) $(id).classList.toggle("hidden", auto);
   $("cdHint").classList.toggle("hidden", !tilt || auto);
-  $("cdVL").textContent = tilt ? "값:" : "값:";
   $("cdV").value = auto ? "" : String(+((st.v ?? 0) * k).toFixed(4));
   $("cdNow").checked = st.vf !== undefined;
   const now = !auto && st.vf !== undefined;
@@ -3947,14 +4047,14 @@ $("cdManual").onchange = () => {
 };
 $("cdType").onchange = () => (camDlg.st.auto = $("cdType").value);
 $("cdNow").onchange = () => {
-  const k = camDlg.key === "tilt" ? 100 : 1;
+  const k = dlgK(camDlg.key);
   camDlg.st.v = cdNum("cdV", k) ?? 0;
   if ($("cdNow").checked) camDlg.st.vf = camDlg.st.v;
   else delete camDlg.st.vf;
   renderCamDlg();
 };
 $("cdCurve").onchange = () => {
-  const k = camDlg.key === "tilt" ? 100 : 1;
+  const k = dlgK(camDlg.key);
   camDlg.st.v = cdNum("cdV", k) ?? 0;
   if ($("cdNow").checked) camDlg.st.vf = cdNum("cdVf", k) ?? camDlg.st.v;
   if ($("cdCurve").checked) camDlg.st.curve = [0, 0];
@@ -3977,14 +4077,14 @@ $("cdCancel").onclick = closeCamDlg;
 $("cdDel").onclick = () => {
   const { key, hit } = camDlg;
   const before = snapshot();
-  camGet(key, true).splice(hit, 1);
-  markCam(key);
+  dlgList(key).splice(hit, 1);
+  dlgMark(key);
   commit(before);
   closeCamDlg();
 };
 $("cdOk").onclick = () => {
   const { key, at, hit, st } = camDlg;
-  const k = key === "tilt" ? 100 : 1;
+  const k = dlgK(key);
   const out = { ...st };
   if (!out.auto) {
     const v = cdNum("cdV", k);
@@ -3998,12 +4098,12 @@ $("cdOk").onclick = () => {
     if (!$("cdCurve").checked || (out.curve && out.curve[0] === out.curve[1] && out.curve[0] === 0)) delete out.curve;
   }
   const before = snapshot();
-  const arr = camGet(key, true);
+  const arr = dlgList(key);
   const item = camBuild(key, at, out);
   if (hit >= 0) arr[hit] = item;
   else arr.push(item);
   arr.sort((a, b) => a[0] - b[0]);
-  markCam(key);
+  dlgMark(key);
   commit(before);
   closeCamDlg();
 };

@@ -647,9 +647,13 @@ button,
   font-size: 13px;
   white-space: nowrap;
 }
-.gotorow {
+#simBody textarea {
+  grid-column: 1 / -1;
+  min-height: 90px;
+  resize: vertical;
+}
+.simsnd {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  align-items: center;
+  grid-template-columns: 1fr 44px;
+  gap: 6px;
 }

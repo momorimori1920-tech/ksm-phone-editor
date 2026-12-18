@@ -318,8 +318,13 @@
       <div id="posbar"><div id="posThumb"></div><div id="posLabel" class="hidden"></div></div>
       <div id="gotoDlg" class="sheet aedef hidden">
         <h3>마디 이동</h3>
-        <div class="gotorow"><span>마디:</span><input id="gotoNum" inputmode="numeric" /></div>
-        <div class="row"><button id="gotoOk" class="primary">확인</button><button id="gotoCancel">취소</button></div>
+        <div class="adform"><span>마디:</span><input id="gotoNum" inputmode="numeric" /></div>
+        <div class="adbtns"><button id="gotoOk">확인</button><button id="gotoCancel">취소</button></div>
+      </div>
+      <div id="simDlg" class="sheet aedef hidden">
+        <h3 id="simTitle"></h3>
+        <div id="simBody" class="adform"></div>
+        <div class="adbtns"><button id="simOk">확인</button><button id="simCancel">취소</button><button id="simDel" class="hidden">삭제</button></div>
       </div>
       <div id="toast" class="toast hidden"></div>
     </section>
