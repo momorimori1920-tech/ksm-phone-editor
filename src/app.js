@@ -1,5 +1,5 @@
 import { MEASURE, canPlace, newKson, readLasers, readNotes, sectionEnd, validSection, writeBeat, writeLasers, writeNotes, writePaths, floatText } from "./kson.js";
-import { measureStarts, pulseToSeconds, secondsToPulse, snap, visualPulse } from "./timing.js";
+import { curveAt, measureStarts, pulseToSeconds, secondsToPulse, snap, visualPulse } from "./timing.js";
 import { paintGame } from "./game.js";
 import { audioSeconds, deleteSong, downloadSong, fetchText, listSongs, saveChart, songFolders, uploadSong } from "./store.js";
 
@@ -588,6 +588,12 @@ function paint() {
   const end = chartEnd();
   const measures = measureStarts(doc.obj, end);
 
+  const graph = graphMode();
+  if (graph) {
+    // K-Shoot Editor's graph mode (a camera item chosen): a band of 6 lanes behind everything
+    ctx.fillStyle = graph.band;
+    ctx.fillRect(left - laneW, 0, laneW * 6, H);
+  }
   // lane background (FX tool shows the two FX halves)
   if (view.tool === "fx") {
     ctx.fillStyle = "rgba(225,130,29,0.08)";
@@ -613,7 +619,8 @@ function paint() {
   };
   for (const kind of ["fx", "bt"])
     if (shown(kind === "fx" ? "longFx" : "longBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
-  ctx.globalCompositeOperation = "lighter";
+  // lines are added onto the notes under them; on the graph band they keep their own colour (KSE)
+  ctx.globalCompositeOperation = graph ? "lighten" : "lighter";
 
   // grid
   const step = MEASURE / view.grid;
@@ -646,6 +653,7 @@ function paint() {
   // lane separators
   ctx.fillStyle = "#6b6b6b";
   for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, 1, H);
+  ctx.globalCompositeOperation = "lighter";
   // 회전 이펙트 / 화면 정지 as K-Shoot Editor: imgs/editor/spin.gif (spin · half_spin · swing columns) and
   // stop.gif stretched over the event, added like the other layers (two overlapping swings double up)
   if (shown("spin"))
@@ -694,6 +702,7 @@ function paint() {
   for (const kind of ["fx", "bt"])
     if (shown(kind === "fx" ? "chipFx" : "chipBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l === 0 && chips(kind, i, n)));
   paintFxLabels(left, laneW);
+  if (graph) paintGraph(graph, left, laneW);
 
   // drag preview of a long note
   if (gesture?.mode === "long" && gesture.note) {
@@ -3370,23 +3379,25 @@ function camAt(key, pulse) {
 // Values written on the chart as K-Shoot Editor shows them with every layer on (measured from its screen):
 // a 1px line from 0.88 lane left of the lanes to 0.88 lane right of them, and the value just above the line, starting at the line's left end. Several at one height stack upwards.
 // colours: exact from KSE PNG captures, except zoom_side / center_split (read from a JPEG capture, ±10)
-const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#96f03c", center_split: "#64c8f0", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
+const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
 const TILT_WORD = { zero: "ZERO", normal: "NORMAL", bigger: "BIGGER", biggest: "BIGGEST", keep_normal: "KEEP(NOR)", keep_bigger: "KEEP(ER)", keep_biggest: "KEEP(EST)" };
 const LASER_AE_SHORT = { peaking_filter: "PEAK", high_pass_filter: "HPF", low_pass_filter: "LPF", bitcrusher: "BITC" };
 function paintKseValues(left, right, laneW) {
   const tags = [];
+  // the camera tool's own marks replace these, except in graph mode, where KSE keeps them
+  const camOff = view.tool === "camera" && !graphMode();
   const pct = (x) => `${Math.round(x * 100)}%`;
   const two = (v, f) => (Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? `${f(v[0])};${f(v[1])}` : f(Array.isArray(v) ? v[0] : v));
-  if (shown("zoomBottom") && view.tool !== "camera") for (const [y, v] of camGet("zoom_bottom", false) ?? []) tags.push([y, "zoom_bottom", `B:${two(v, (x) => Math.round(x))}`]);
-  if (shown("zoomTop") && view.tool !== "camera") for (const [y, v] of camGet("zoom_top", false) ?? []) tags.push([y, "zoom_top", `T:${two(v, (x) => Math.round(x))}`]);
-  if (shown("tilt") && view.tool !== "camera")
+  if (shown("zoomBottom") && !camOff) for (const [y, v] of camGet("zoom_bottom", false) ?? []) tags.push([y, "zoom_bottom", `B:${two(v, (x) => Math.round(x))}`]);
+  if (shown("zoomTop") && !camOff) for (const [y, v] of camGet("zoom_top", false) ?? []) tags.push([y, "zoom_top", `T:${two(v, (x) => Math.round(x))}`]);
+  if (shown("tilt") && !camOff)
     for (const [y, v] of camGet("tilt", false) ?? []) {
       const val = Array.isArray(v) && Array.isArray(v[1]) ? v[0] : v;
       tags.push([y, "tilt", typeof val === "string" ? TILT_WORD[val] ?? val.toUpperCase() : two(val, pct)]);
     }
   const num = (x) => String(Math.round(x * 1000) / 1000);
-  if (shown("zoomSide") && view.tool !== "camera") for (const [y, v] of camGet("zoom_side", false) ?? []) tags.push([y, "zoom_side", `S:${two(v, (x) => Math.round(x))}`]);
-  if (shown("centerSplit") && view.tool !== "camera") for (const [y, v] of camGet("center_split", false) ?? []) tags.push([y, "center_split", `C:${two(v, (x) => Math.round(x))}`]);
+  if (shown("zoomSide") && !camOff) for (const [y, v] of camGet("zoom_side", false) ?? []) tags.push([y, "zoom_side", `S:${two(v, (x) => Math.round(x))}`]);
+  if (shown("centerSplit") && !camOff) for (const [y, v] of camGet("center_split", false) ?? []) tags.push([y, "center_split", `C:${two(v, (x) => Math.round(x))}`]);
   if (shown("laserGain") && view.tool !== "ae") for (const [y, v] of camGet("ae_laser_gain", false) ?? []) tags.push([y, "gain", String(Math.round(v * 100))]);
   if (shown("bpm") && view.tool !== "tempo") {
     const bpms = Array.isArray(doc.obj.beat?.bpm) ? doc.obj.beat.bpm : [[0, doc.obj.beat?.bpm ?? 120]];
@@ -3440,7 +3451,7 @@ function paintKseValues(left, right, laneW) {
   ctx.textAlign = "left";
 }
 function paintCamera(left, right) {
-  if (view.tool !== "camera") return;
+  if (view.tool !== "camera" || graphMode()) return;
   const key = $("camParam").value;
   const CAM_LAYER = { rotation_deg: "rotation", zoom_top: "zoomTop", zoom_bottom: "zoomBottom", zoom_side: "zoomSide", center_split: "centerSplit", tilt: "tilt", spin: "spin" };
   if (!shown(CAM_LAYER[key] ?? key)) return;
@@ -3946,3 +3957,74 @@ $("cdOk").onclick = () => {
   commit(before);
   closeCamDlg();
 };
+
+// ---------------------------------------------------------------- graph mode (K-Shoot Editor, measured)
+// With the camera tool on 기울기 / 레인 확대 / 레인 좌우 이동, each column gets a band 6 lanes wide
+// (the 4 lanes and one more on each side) and the value as a 3px line; every point also gets a 1px line
+// across the band. Scale: 기울기 100% = 2.25 lanes, 레인 확대 / 좌우 이동 100 = 1.5 lanes from the middle.
+// Both 레인 확대 lines show together (상단 over 하단). 다른 것을 흐리게 하는 것은 하지 않음 (사용자 결정).
+const GRAPH = {
+  tilt: { band: "#002018", lines: [["tilt", "#00b43c"]], unit: 2.25 },
+  zoom_top: { band: "#000418", lines: [["zoom_bottom", "#f06450"], ["zoom_top", "#5064f0"]], unit: 0.015 },
+  zoom_bottom: { band: "#000418", lines: [["zoom_bottom", "#f06450"], ["zoom_top", "#5064f0"]], unit: 0.015 },
+  zoom_side: { band: "#001800", lines: [["zoom_side", "#78f064"]], unit: 0.015 },
+};
+function graphMode() {
+  if (view.tool !== "camera") return null;
+  return GRAPH[$("camParam").value] ?? null;
+}
+// [y, start value, end value (after 즉시 변경), curve to the next point]; 기울기 words count as 0
+function graphPoints(key) {
+  return (camGet(key, false) ?? []).map((it) => {
+    const st = camParse(key, it);
+    const v = typeof st.v === "number" ? st.v : 0;
+    const vf = typeof st.vf === "number" ? st.vf : v;
+    return [it[0], v, vf, st.curve];
+  });
+}
+function paintGraph(graph, left, laneW) {
+  const mid = left + laneW * 2;
+  const top = yToPulse(0);
+  const bottom = yToPulse(H);
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.beginPath();
+  ctx.rect(left - laneW, 0, laneW * 6, H);
+  ctx.clip();
+  for (const [key, color] of graph.lines) {
+    const pts = graphPoints(key);
+    if (!pts.length) continue;
+    const X = (v) => mid + v * graph.unit * laneW;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    const at = (p) => pulseToY(p);
+    // before the first point and after the last the value stays
+    ctx.moveTo(X(pts[0][1]), at(Math.min(bottom, pts[0][0])));
+    ctx.lineTo(X(pts[0][1]), at(pts[0][0]));
+    for (let i = 0; i < pts.length; i++) {
+      const [y, v, vf, curve] = pts[i];
+      if (vf !== v) ctx.lineTo(X(vf), at(y));
+      const next = pts[i + 1];
+      if (!next) {
+        ctx.lineTo(X(vf), at(Math.max(top, y) + 1));
+        break;
+      }
+      if (next[0] < bottom || y > top) {
+        const k = curve ? 24 : 1;
+        for (let j = 1; j <= k; j++) {
+          const t = j / k;
+          ctx.lineTo(X(vf + (next[1] - vf) * curveAt(curve, t)), at(y + (next[0] - y) * t));
+        }
+      } else ctx.lineTo(X(next[1]), at(next[0]));
+    }
+    ctx.stroke();
+    for (const [y] of pts) {
+      const yy = Math.round(at(y));
+      if (yy >= -1 && yy <= H + 1) ctx.fillRect(left - laneW, yy, laneW * 6, 1);
+    }
+  }
+  ctx.restore();
+}
