@@ -401,7 +401,6 @@ $("redoBtn").onclick = () => {
 for (const b of document.querySelectorAll(".tool[data-tool]")) {
   b.onclick = () => {
     view.tool = b.dataset.tool;
-    if (view.tool !== "select" && view.tool !== "erase") view.target = view.tool;
     finishActive();
     for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x === b);
     refreshKbar();
@@ -591,9 +590,8 @@ function paint() {
   const measures = measureStarts(doc.obj, end);
 
   const graph = graphMode();
-  // K-Shoot Editor colours the background by the chosen tool (measured from PNG captures):
-  // note tools tint the 4 lanes, the other items a band of 6 lanes, LASER 11 lanes (the 2x range)
-  const band = graph ? [graph.band, 6] : toolBand();
+  // only the camera graph mode gets a band (KSE also tints the lanes per tool; left out on purpose — 사용자 결정)
+  const band = graph ? [graph.band, 6] : null;
   if (band) {
     ctx.fillStyle = band[0];
     ctx.fillRect(left - laneW * (band[1] - 4) / 2, 0, laneW * band[1], H);
@@ -2548,7 +2546,6 @@ function paintSelection(left, right) {
 // 채보 속도: tap = insert / edit the value (empty answer deletes).
 function selectMenuTool(tool) {
   view.tool = tool;
-  view.target = tool;
   finishActive();
   for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.remove("on");
   $("menu").classList.add("hidden");
@@ -4110,24 +4107,7 @@ $("cdOk").onclick = () => {
   closeCamDlg();
 };
 
-// background per tool (KSE PNG captures). 선택/지우개 keep the colour of the last tool used (KSE: mode × target).
-const TOOL_BAND = {
-  bt: ["#1e240c", 4], fx: ["#242003", 4], fxse: ["#242003", 4], knobL: ["#021822", 11], knobR: ["#22021c", 11],
-  stop: ["#240000", 6], speed: ["#110219", 6], comment: ["#1a1402", 6],
-};
-const AE_BAND = { ae_fx: ["#261e08", 4], ae_laser: ["#001818", 6], ae_laser_gain: ["#00141c", 6], ae_fx_param: ["#1d1706", 6], ae_laser_param: ["#0c021a", 6] };
-const SLAM_BAND = { slam_type: ["#180006", 6], slam_vol: ["#1c000c", 6] };
-function toolBand() {
-  const t = view.tool === "select" || view.tool === "erase" ? view.target ?? "bt" : view.tool;
-  if (t === "ae") return AE_BAND[$("aeParam").value] ?? null;
-  if (t === "slam") return SLAM_BAND[$("slamParam").value] ?? null;
-  if (t === "camera") {
-    if ($("camParam").value === "spin") return ["#180020", 6];
-    const g = GRAPH[$("camParam").value];
-    return g ? [g.band, 6] : null;
-  }
-  return TOOL_BAND[t] ?? null;
-}
+// 도구별 배경색 (KSE: BT #1e240c, FX #242003, LASER L #021822 / R #22021c, 화면 정지 #240000 …) — 넣었다가 사용자 결정으로 뺌 (b466923 참고)
 
 // ---------------------------------------------------------------- graph mode (K-Shoot Editor, measured)
 // With the camera tool on 기울기 / 레인 확대 / 레인 좌우 이동, each column gets a band 6 lanes wide
