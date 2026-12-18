@@ -401,6 +401,7 @@ $("redoBtn").onclick = () => {
 for (const b of document.querySelectorAll(".tool[data-tool]")) {
   b.onclick = () => {
     view.tool = b.dataset.tool;
+    if (view.tool !== "select" && view.tool !== "erase") view.target = view.tool;
     finishActive();
     for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.toggle("on", x === b);
     refreshKbar();
@@ -2547,6 +2548,7 @@ function paintSelection(left, right) {
 // 채보 속도: tap = insert / edit the value (empty answer deletes).
 function selectMenuTool(tool) {
   view.tool = tool;
+  view.target = tool;
   finishActive();
   for (const x of document.querySelectorAll(".tool[data-tool]")) x.classList.remove("on");
   $("menu").classList.add("hidden");
@@ -4108,7 +4110,7 @@ $("cdOk").onclick = () => {
   closeCamDlg();
 };
 
-// background per tool (KSE PNG captures). 선택/지우개는 KSE에선 고른 대상의 색을 따르지만 이 앱에는 대상이 없어 검정.
+// background per tool (KSE PNG captures). 선택/지우개 keep the colour of the last tool used (KSE: mode × target).
 const TOOL_BAND = {
   bt: ["#1e240c", 4], fx: ["#242003", 4], fxse: ["#242003", 4], knobL: ["#021822", 11], knobR: ["#22021c", 11],
   stop: ["#240000", 6], speed: ["#110219", 6], comment: ["#1a1402", 6],
@@ -4116,10 +4118,15 @@ const TOOL_BAND = {
 const AE_BAND = { ae_fx: ["#261e08", 4], ae_laser: ["#001818", 6], ae_laser_gain: ["#00141c", 6], ae_fx_param: ["#1d1706", 6], ae_laser_param: ["#0c021a", 6] };
 const SLAM_BAND = { slam_type: ["#180006", 6], slam_vol: ["#1c000c", 6] };
 function toolBand() {
-  if (view.tool === "ae") return AE_BAND[$("aeParam").value] ?? null;
-  if (view.tool === "slam") return SLAM_BAND[$("slamParam").value] ?? null;
-  if (view.tool === "camera" && $("camParam").value === "spin") return ["#180020", 6];
-  return TOOL_BAND[view.tool] ?? null;
+  const t = view.tool === "select" || view.tool === "erase" ? view.target ?? "bt" : view.tool;
+  if (t === "ae") return AE_BAND[$("aeParam").value] ?? null;
+  if (t === "slam") return SLAM_BAND[$("slamParam").value] ?? null;
+  if (t === "camera") {
+    if ($("camParam").value === "spin") return ["#180020", 6];
+    const g = GRAPH[$("camParam").value];
+    return g ? [g.band, 6] : null;
+  }
+  return TOOL_BAND[t] ?? null;
 }
 
 // ---------------------------------------------------------------- graph mode (K-Shoot Editor, measured)
