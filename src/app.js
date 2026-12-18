@@ -523,7 +523,7 @@ function draw() {
 // ---------------------------------------------------------------- editor skin
 // Pixel sprites from K-Shoot MANIA's imgs/editor, drawn as 9-slices (1px borders kept 3px thick).
 const SKIN_IMG = {};
-for (const name of ["note", "note2", "lnote", "lnote2", "laser", "spin", "stop"]) {
+for (const name of ["note", "note2", "lnote", "lnote2", "laser", "spin", "stop", "chokkakusamples"]) {
   const img = new Image();
   img.onload = () => draw();
   img.src = `skin/${name}.gif`;
@@ -589,16 +589,12 @@ function paint() {
   const measures = measureStarts(doc.obj, end);
 
   const graph = graphMode();
-  if (graph) {
-    // K-Shoot Editor's graph mode (a camera item chosen): a band of 6 lanes behind everything
-    ctx.fillStyle = graph.band;
-    ctx.fillRect(left - laneW, 0, laneW * 6, H);
-  }
-  // lane background (FX tool shows the two FX halves)
-  if (view.tool === "fx") {
-    ctx.fillStyle = "rgba(225,130,29,0.08)";
-    ctx.fillRect(left, 0, laneW * 2 - 1, H);
-    ctx.fillRect(left + laneW * 2 + 1, 0, laneW * 2 - 1, H);
+  // K-Shoot Editor colours the background by the chosen tool (measured from PNG captures):
+  // note tools tint the 4 lanes, the other items a band of 6 lanes, LASER 11 lanes (the 2x range)
+  const band = graph ? [graph.band, 6] : toolBand();
+  if (band) {
+    ctx.fillStyle = band[0];
+    ctx.fillRect(left - laneW * (band[1] - 4) / 2, 0, laneW * band[1], H);
   }
 
   // K-Shoot Editor order: long notes first, then the grid and lane lines added on top of them
@@ -620,7 +616,7 @@ function paint() {
   for (const kind of ["fx", "bt"])
     if (shown(kind === "fx" ? "longFx" : "longBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
   // lines are added onto the notes under them; on the graph band they keep their own colour (KSE)
-  ctx.globalCompositeOperation = graph ? "lighten" : "lighter";
+  ctx.globalCompositeOperation = band ? "lighten" : "lighter";
 
   // grid
   const step = MEASURE / view.grid;
@@ -718,11 +714,9 @@ function paint() {
   paintSelection(left, right);
   paintStopsAndSpeed(left, right);
   paintCamera(left, right);
+  paintSlamTypes(left, laneW);
   paintKseValues(left, right, laneW);
-  if (shown("comment")) paintComments(left);
-  paintSlamMarks(left, right);
   if ((view.tool === "fxse" || view.tool === "fx") && shown("chipFx")) paintFxSe(left, laneW);
-  paintAe(left, right, laneW);
 
   // judge line at the bottom
   ctx.fillStyle = "rgba(79,179,255,0.5)";
@@ -2603,16 +2597,6 @@ function paintStopsAndSpeed(left, right) {
       ctx.fillRect(left, y1, right - left, Math.max(2, y0 - y1));
     }
   }
-  ctx.font = "bold 10px system-ui";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  for (const [y, v] of shown("speed") && Array.isArray(b.scroll_speed) ? b.scroll_speed : []) {
-    const sy = pulseToY(y);
-    if (sy < -20 || sy > H + 20) continue;
-    ctx.fillStyle = view.tool === "speed" ? "#5fd7ff" : "rgba(95,215,255,0.6)";
-    ctx.fillRect(left, Math.round(sy), right - left, 1);
-    ctx.fillText(`×${Array.isArray(v) ? `${v[0]}>${v[1]}` : v}`, left + 2, sy + 1);
-  }
 }
 
 // ---------------------------------------------------------------- 카메라 (≡ 메뉴): 회전 각도 · 기울기 이펙트 · 레인 확대 · 좌우 이동 · 중앙 분리 · 회전 이펙트
@@ -3153,34 +3137,6 @@ function paintFxLabels(left, laneW) {
     }
   });
 }
-function paintAe(left, right, laneW) {
-  if (view.tool !== "ae") return;
-  const AE_LAYER = { ae_fx: "longFx", ae_laser: "laserAe", ae_fx_param: "fxAeParam", ae_laser_param: "laserAeParam", ae_laser_gain: "laserGain" };
-  if (!shown(AE_LAYER[$("aeParam").value] ?? "laserAe")) return;
-  ctx.font = "bold 10px system-ui";
-  ctx.fillStyle = "#ffe08a";
-  if ($("aeParam").value === "ae_fx") {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    for (const [name, lanes] of Object.entries(camGet("ae_fx", false) ?? {}))
-      (lanes ?? []).forEach((list, lane) => {
-        for (const e of list ?? []) {
-          const sy = pulseToY(Array.isArray(e) ? e[0] : e);
-          if (sy > -20 && sy < H + 20) ctx.fillText(name, left + laneW * (lane * 2 + 1), sy + 2);
-        }
-      });
-  } else {
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    for (const [name, ys] of Object.entries(camGet("ae_laser", false) ?? {}))
-      for (const y of ys) {
-        const sy = pulseToY(y);
-        if (sy < -20 || sy > H + 20) continue;
-        ctx.fillRect(left, Math.round(sy), right - left, 1);
-        ctx.fillText(name, right - 2, sy + 1);
-      }
-  }
-}
 // 칩 FX 효과음: tap an FX chip, answer "파일명 볼륨%" (e.g. "hey.wav 75"); empty answer removes it.
 // The file must be among the song's files (서버 보관함) for 재생 to sound it.
 function fxSeAt(lane, y) {
@@ -3294,33 +3250,39 @@ function tapComment(y) {
   markCam("comment");
   commit(before);
 }
-function paintSlamMarks(left, right) {
-  if (view.tool !== "slam") return;
-  ctx.font = "bold 10px system-ui";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#ffb347";
-  const mark = (y, label) => {
-    const sy = pulseToY(y);
-    if (sy < -20 || sy > H + 20) return;
-    ctx.fillRect(left, Math.round(sy), right - left, 1);
-    ctx.fillText(label, right - 2, sy + 1);
-  };
-  if (!shown($("slamParam").value === "slam_vol" ? "slamVol" : "slamType")) return;
-  if ($("slamParam").value === "slam_vol") for (const [y, v] of camGet("slam_vol", false) ?? []) mark(y, `${Math.round(v * 100)}%`);
-  else for (const [name, ys] of Object.entries(camGet("slam_type", false) ?? {})) for (const y of ys) mark(y, name);
-}
-function paintComments(left) {
-  ctx.font = "11px system-ui";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "bottom";
-  for (const [y, text] of camGet("comment", false) ?? []) {
-    const sy = pulseToY(y);
-    if (sy < -20 || sy > H + 20) continue;
-    ctx.fillStyle = "#c8e06a";
-    ctx.fillRect(left - 6, Math.round(sy), 6, 1);
-    ctx.fillText(String(text), left + 2, sy - 1);
-  }
+// 직각음 종류 (KSE): down / up / swing / mute = rows of imgs/editor/chokkakusamples.gif (59x6 each), stretched
+// across the 6-lane band and added; a sound file = a box (fill #435500, edge and name #edff00). Bottom on the line.
+function paintSlamTypes(left, laneW) {
+  if (!shown("slamType")) return;
+  const ROW = { down: 0, up: 1, swing: 2, mute: 3 };
+  const img = SKIN_IMG.chokkakusamples;
+  const x0 = Math.round(left - laneW);
+  const w = Math.round(laneW * 6);
+  const h = Math.max(4, Math.round((w * 6) / 59));
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.imageSmoothingEnabled = false;
+  for (const [name, ys] of Object.entries(camGet("slam_type", false) ?? {}))
+    for (const y of ys ?? []) {
+      const sy = Math.round(pulseToY(y));
+      if (sy < -h || sy > H + h) continue;
+      if (name in ROW) {
+        if (img?.complete && img.naturalWidth) ctx.drawImage(img, 0, ROW[name] * 6, 59, 6, x0, sy - h, w, h);
+        continue;
+      }
+      const bh = h + 1;
+      ctx.fillStyle = "#435500";
+      ctx.fillRect(x0, sy - bh, w, bh);
+      ctx.strokeStyle = "#edff00";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, sy - bh + 0.5, w - 1, bh - 1);
+      ctx.fillStyle = "#edff00";
+      ctx.font = `${Math.max(6, bh - 2)}px system-ui`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(name, x0 + 2, sy - bh / 2, w - 4);
+    }
+  ctx.restore();
 }
 $("camParam").onchange = () => draw();
 function tapCamera(y) {
@@ -3379,7 +3341,7 @@ function camAt(key, pulse) {
 // Values written on the chart as K-Shoot Editor shows them with every layer on (measured from its screen):
 // a 1px line from 0.88 lane left of the lanes to 0.88 lane right of them, and the value just above the line, starting at the line's left end. Several at one height stack upwards.
 // colours: exact from KSE PNG captures (time_sig still from a JPEG capture)
-const KSE_TAG = { tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", rotation_deg: "#50c8b4", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
+const KSE_TAG = { comment: "#dcb48c", speed: "#c88cff", tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", rotation_deg: "#50c8b4", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
 const TILT_WORD = { zero: "ZERO", normal: "NORMAL", bigger: "BIGGER", biggest: "BIGGEST", keep_normal: "KEEP(NOR)", keep_bigger: "KEEP(ER)", keep_biggest: "KEEP(EST)" };
 const LASER_AE_SHORT = { peaking_filter: "PEAK", high_pass_filter: "HPF", low_pass_filter: "LPF", bitcrusher: "BITC" };
 function paintKseValues(left, right, laneW) {
@@ -3399,7 +3361,7 @@ function paintKseValues(left, right, laneW) {
   if (shown("zoomSide") && !camOff) for (const [y, v] of camGet("zoom_side", false) ?? []) tags.push([y, "zoom_side", `S:${two(v, (x) => Math.round(x))}`]);
   if (shown("centerSplit") && !camOff) for (const [y, v] of camGet("center_split", false) ?? []) tags.push([y, "center_split", `C:${two(v, (x) => Math.round(x))}`]);
   if (shown("rotation") && !camOff) for (const [y, v] of camGet("rotation_deg", false) ?? []) tags.push([y, "rotation_deg", `R:${two(v, (x) => Math.round(x))}`]);
-  if (shown("laserGain") && view.tool !== "ae") {
+  if (shown("laserGain")) {
     const gains = camGet("ae_laser_gain", false) ?? [];
     for (const [y, v] of gains.length ? gains : [[0, 0.5]]) tags.push([y, "gain", String(Math.round(v * 100))]); // KSE shows the default 50 at the start when unset
   }
@@ -3410,16 +3372,19 @@ function paintKseValues(left, right, laneW) {
     const sigs = doc.obj.beat?.time_sig?.length ? doc.obj.beat.time_sig : [[0, [4, 4]]]; // KSE shows 4/4 at the start even when unset
     for (const [idx, [n, d]] of sigs) if (ms[idx]) tags.push([ms[idx].pulse, "time_sig", `${n}/${d}`, true]);
   }
-  if (shown("slamVol") && view.tool !== "slam") for (const [y, v] of camGet("slam_vol", false) ?? []) tags.push([y, "slam_vol", String(Math.round(v * 100))]);
-  if (shown("laserAe") && view.tool !== "ae") {
+  if (shown("slamVol")) for (const [y, v] of camGet("slam_vol", false) ?? []) tags.push([y, "slam_vol", String(Math.round(v * 100))]);
+  if (shown("laserAe")) {
     const defs = camGet("ae_laser_def", false) ?? [];
     for (const [name, ys] of Object.entries(camGet("ae_laser", false) ?? {}))
       for (const y of ys) tags.push([y, "ae_laser", defs.some((d) => d[0] === name) ? name : LASER_AE_SHORT[name] ?? name]);
   }
   for (const [key, layer, tag] of [["ae_laser_param", "laserAeParam", "filter"], ["ae_fx_param", "fxAeParam", "fx"]])
-    if (shown(layer) && view.tool !== "ae")
+    if (shown(layer))
       for (const [name, params] of Object.entries(camGet(key, false) ?? {}))
         for (const [param, list] of Object.entries(params)) for (const [y, v] of list) tags.push([y, "param", `${tag}:${name}:${param}=${v}`]);
+  if (shown("comment")) for (const [y, text] of camGet("comment", false) ?? []) tags.push([y, "comment", String(text)]);
+  if (shown("speed") && Array.isArray(doc.obj.beat?.scroll_speed))
+    for (const [y, v] of doc.obj.beat.scroll_speed) tags.push([y, "speed", `x${two(v, num)}`, true]);
   if (!tags.length) return;
   // KSE draws these in a proportional sans font, about 1.1-1.25 lane high (measured at two zooms)
   const size = Math.max(7, laneW * 1.15);
@@ -3432,10 +3397,13 @@ function paintKseValues(left, right, laneW) {
   // right column (right-aligned) BPM, then 박자 above it
   const bpmLines = [];
   const stack = new Map();
-  const order = ["param", "ae_laser", "gain", "slam_vol", "zoom_bottom", "zoom_top", "zoom_side", "center_split", "rotation_deg", "tilt", "bpm", "time_sig"];
+  const order = ["param", "ae_laser", "gain", "slam_vol", "zoom_bottom", "zoom_top", "zoom_side", "center_split", "rotation_deg", "tilt", "comment", "bpm", "time_sig", "speed"];
   // graph mode (KSE): the graphed values go to the bottom of the stack, the chosen one first
   const graph = graphMode();
-  const front = graph ? [...new Set([$("camParam").value, ...graph.lines.map((l) => l[0])])] : [];
+  // (also in the other value tools: the tool's own kind first — KSE PNG captures of 직각음 볼륨 / 강도 / LASER 이펙트)
+  const AE_FRONT = { ae_laser: "ae_laser", ae_laser_gain: "gain", ae_fx_param: "param", ae_laser_param: "param" };
+  const own = view.tool === "ae" ? AE_FRONT[$("aeParam").value] : view.tool === "slam" && $("slamParam").value === "slam_vol" ? "slam_vol" : view.tool === "comment" ? "comment" : null;
+  const front = graph ? [...new Set([$("camParam").value, ...graph.lines.map((l) => l[0])])] : own ? [own] : [];
   const rank = (k) => (front.includes(k) ? front.indexOf(k) - 100 : order.indexOf(k));
   tags.sort((a, b) => a[0] - b[0] || rank(a[1]) - rank(b[1]));
   for (const [y, kind, text, right] of tags) {
@@ -3445,7 +3413,7 @@ function paintKseValues(left, right, laneW) {
     const k = stack.get(sk) ?? 0;
     stack.set(sk, k + 1);
     if (kind === "bpm") bpmLines.push(sy);
-    else if (k === 0 && !right) {
+    else if (k === 0 && (!right || kind === "speed")) {
       ctx.fillStyle = KSE_TAG[kind];
       ctx.fillRect(x0, sy, x1 - x0, 1);
     }
@@ -3965,6 +3933,20 @@ $("cdOk").onclick = () => {
   commit(before);
   closeCamDlg();
 };
+
+// background per tool (KSE PNG captures). 선택/지우개는 KSE에선 고른 대상의 색을 따르지만 이 앱에는 대상이 없어 검정.
+const TOOL_BAND = {
+  bt: ["#1e240c", 4], fx: ["#242003", 4], fxse: ["#242003", 4], knobL: ["#021822", 11], knobR: ["#22021c", 11],
+  stop: ["#240000", 6], speed: ["#110219", 6], comment: ["#1a1402", 6],
+};
+const AE_BAND = { ae_fx: ["#261e08", 4], ae_laser: ["#001818", 6], ae_laser_gain: ["#00141c", 6], ae_fx_param: ["#1d1706", 6], ae_laser_param: ["#0c021a", 6] };
+const SLAM_BAND = { slam_type: ["#180006", 6], slam_vol: ["#1c000c", 6] };
+function toolBand() {
+  if (view.tool === "ae") return AE_BAND[$("aeParam").value] ?? null;
+  if (view.tool === "slam") return SLAM_BAND[$("slamParam").value] ?? null;
+  if (view.tool === "camera" && $("camParam").value === "spin") return ["#180020", 6];
+  return TOOL_BAND[view.tool] ?? null;
+}
 
 // ---------------------------------------------------------------- graph mode (K-Shoot Editor, measured)
 // With the camera tool on 기울기 / 레인 확대 / 레인 좌우 이동, each column gets a band 6 lanes wide
