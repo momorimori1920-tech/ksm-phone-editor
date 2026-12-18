@@ -1,7 +1,7 @@
 // 테스트 플레이 view: the chart on a perspective lane drawn with KSM's own skin (imgs/*.gif).
 // The lane is drawn flat into an offscreen canvas (base.gif is 256px wide: LASER L | 4 BT | LASER R),
 // then projected row by row onto the screen. Camera (회전 각도 · 기울기 · 레인 확대 · 좌우 이동) is applied
-// approximately; 채보 속도 and 화면 정지 move the notes as kson defines them; 중앙 분리 and 회전 이펙트 are not shown yet.
+// approximately; 채보 속도 and 화면 정지 move the notes as kson defines them; 중앙 분리 and 회전 이펙트 are left out on purpose (not needed for checking notes).
 
 import { curveAt } from "./timing.js";
 
