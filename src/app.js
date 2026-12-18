@@ -517,6 +517,7 @@ function draw() {
   requestAnimationFrame(() => {
     pending = false;
     paint();
+    placeThumb();
   });
 }
 
@@ -3460,6 +3461,78 @@ function fling() {
   if (Math.abs(v) > 2) requestAnimationFrame(stepFrame);
 }
 
+// ---------------------------------------------------------------- 멀리 이동 (asked for: 100마디 → 1마디 by dragging was too long)
+// Right-edge bar: drag the thumb (bottom = 시작, top = 끝); while dragging it shows "N마디째" (KSE wording).
+// ≡ 보기: 시작 지점으로 이동 / 끝 지점으로 이동 (KSE menu names), 마디 이동 (number).
+const THUMB_H = 44;
+const lastPulse = () => Math.max(0, chartEnd() - MEASURE * 8);
+function measureAt(p) {
+  const ms = measureStarts(doc.obj, chartEnd());
+  let i = 0;
+  while (i + 1 < ms.length && ms[i + 1].pulse <= p) i++;
+  return i + 1;
+}
+function placeThumb() {
+  if (!doc) return;
+  const h = $("posbar").clientHeight;
+  const f = Math.min(1, Math.max(0, view.scroll / (lastPulse() || 1)));
+  const top = (1 - f) * (h - THUMB_H);
+  $("posThumb").style.top = `${top}px`;
+  $("posLabel").style.top = `${top + THUMB_H / 2 - 11}px`;
+}
+function jumpTo(p) {
+  stopPlay();
+  view.scroll = Math.max(0, Math.min(lastPulse(), p));
+  draw();
+}
+{
+  const th = $("posThumb");
+  let grab = null;
+  th.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    stopPlay();
+    th.setPointerCapture(e.pointerId);
+    grab = e.clientY - th.getBoundingClientRect().top;
+    $("posLabel").classList.remove("hidden");
+  });
+  th.addEventListener("pointermove", (e) => {
+    if (grab === null) return;
+    const r = $("posbar").getBoundingClientRect();
+    const f = 1 - (e.clientY - grab - r.top) / (r.height - THUMB_H);
+    view.scroll = Math.max(0, Math.min(1, f)) * lastPulse();
+    $("posLabel").textContent = `${measureAt(view.scroll)}마디째`;
+    draw();
+  });
+  const end = () => {
+    grab = null;
+    $("posLabel").classList.add("hidden");
+  };
+  th.addEventListener("pointerup", end);
+  th.addEventListener("pointercancel", end);
+}
+$("toStartBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  jumpTo(0);
+};
+$("toEndBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  jumpTo(lastPulse());
+};
+$("gotoBtn").onclick = () => {
+  $("menu").classList.add("hidden");
+  $("gotoNum").value = String(measureAt(view.scroll));
+  $("gotoDlg").classList.remove("hidden");
+  $("gotoNum").select();
+};
+$("gotoCancel").onclick = () => $("gotoDlg").classList.add("hidden");
+$("gotoOk").onclick = () => {
+  const n = Math.round(Number($("gotoNum").value));
+  const ms = measureStarts(doc.obj, chartEnd());
+  if (!Number.isFinite(n) || n < 1) return toast("마디 이동");
+  $("gotoDlg").classList.add("hidden");
+  jumpTo(ms[Math.min(n, ms.length) - 1].pulse);
+};
+
 // ---------------------------------------------------------------- boot
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -3504,6 +3577,7 @@ const QUICK = [
   ["stopTool", "화면 정지", "t14"], ["speedTool", "채보 속도", "t0"], ["camTool", "카메라", "t11"],
   ["commentTool", "주석", "t0"], ["slamTool", "직각음", "t8"], ["fxSeTool", "칩 FX 효과음", "t3"],
   ["aeTool", "오디오 이펙트", "t7"], ["layerBtn", "레이어", ""], ["redoBtn", "다시 실행", ""], ["saveBtn", "저장", ""],
+  ["toStartBtn", "시작 지점으로 이동", ""], ["toEndBtn", "끝 지점으로 이동", ""], ["gotoBtn", "마디 이동", ""],
 ];
 {
   const bar = document.createElement("div");
@@ -3517,7 +3591,7 @@ const QUICK = [
       const ic = document.createElement("span");
       ic.className = `ico q${icon}`;
       b.append(ic);
-    } else b.textContent = name === "다시 실행" ? "↷" : name;
+    } else b.textContent = { "다시 실행": "↷", "시작 지점으로 이동": "시작", "끝 지점으로 이동": "끝", "마디 이동": "마디" }[name] ?? name;
     b.onclick = () => $(id).click();
     bar.append(b);
   }

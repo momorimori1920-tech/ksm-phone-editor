@@ -302,6 +302,9 @@
         <button id="laserInvertBtn">LASER 색상 반전</button>
         <h3>보기</h3>
         <button id="zoomResetBtn">줌 초기화</button>
+        <button id="toStartBtn">시작 지점으로 이동</button>
+        <button id="toEndBtn">끝 지점으로 이동</button>
+        <button id="gotoBtn">마디 이동</button>
         <button id="layerBtn">레이어</button>
         <h3>재생</h3>
         <button id="playBtn">재생</button>
@@ -311,6 +314,12 @@
         <button id="tickBtn">ASSIST TICK</button>
         <button id="volBtn">재생 볼륨</button>
         <button id="delayBtn">오디오 지연</button>
+      </div>
+      <div id="posbar"><div id="posThumb"></div><div id="posLabel" class="hidden"></div></div>
+      <div id="gotoDlg" class="sheet aedef hidden">
+        <h3>마디 이동</h3>
+        <div class="gotorow"><span>마디:</span><input id="gotoNum" inputmode="numeric" /></div>
+        <div class="row"><button id="gotoOk" class="primary">확인</button><button id="gotoCancel">취소</button></div>
       </div>
       <div id="toast" class="toast hidden"></div>
     </section>
