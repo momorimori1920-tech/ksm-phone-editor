@@ -524,7 +524,7 @@ function draw() {
 // ---------------------------------------------------------------- editor skin
 // Pixel sprites from K-Shoot MANIA's imgs/editor, drawn as 9-slices (1px borders kept 3px thick).
 const SKIN_IMG = {};
-for (const name of ["note", "note2", "lnote", "lnote2", "laser", "spin", "stop", "chokkakusamples"]) {
+for (const name of ["note", "note2", "lnote", "lnote2", "lnote2_se", "laser", "spin", "stop", "chokkakusamples"]) {
   const img = new Image();
   img.onload = () => draw();
   img.src = `skin/${name}.gif`;
@@ -533,6 +533,7 @@ for (const name of ["note", "note2", "lnote", "lnote2", "laser", "spin", "stop",
 const SKIN = {
   btChip: ["note", 0, 0, 9, 3],
   fxChip: ["lnote2", 0, 0, 19, 5],
+  fxChipSe: ["lnote2_se", 0, 0, 19, 5], // a chip with its own key sound
   btLong: ["note2", 0, 0, 9, 1],
   fxLong: ["lnote", 0, 0, 19, 1],
   // KSE at lane widths like the phone's shows rows 0-5 (colour box, white mark); rows 12-17 only when zoomed far out
@@ -597,27 +598,11 @@ function paint() {
     ctx.fillRect(left - laneW * (band[1] - 4) / 2, 0, laneW * band[1], H);
   }
 
-  // K-Shoot Editor order: long notes first, then the grid and lane lines added on top of them
-  // (a lane line across a long FX note shows as line + note colour), then LASERs added, then chips.
-  const longs = (kind, i, n) => {
-    const y0 = pulseToY(n.y);
-    const y1 = pulseToY(n.y + n.l);
-    if (y0 < -20 || y1 > H + 20) return;
-    if (kind === "fx") {
-      // the effect can change inside a long note: each part takes the colour of the effect set at its start
-      for (const [a, b, row] of fxLongParts(i, n)) {
-        const ya = pulseToY(a);
-        const yb = pulseToY(b);
-        stretch(["lnote", 0, row, 19, 1], left + i * laneW * 2 + 1, yb, laneW * 2 - 1, ya - yb);
-      }
-    }
-    else stretch(SKIN.btLong, left + i * laneW + 3, y1, laneW - 5, y0 - y1);
-  };
-  for (const kind of ["fx", "bt"])
-    if (shown(kind === "fx" ? "longFx" : "longBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
-  // lines are added onto the notes under them; on the graph band they keep their own colour (KSE)
-  ctx.globalCompositeOperation = band ? "lighten" : "lighter";
-
+  // K-Shoot Editor order: opaque lines (lanes, then beats and measures over them), long notes added on them,
+  // spin / stop added, LASERs added, chips
+  // lane separators
+  ctx.fillStyle = "#6b6b6b";
+  for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, 1, H);
   // grid
   const step = MEASURE / view.grid;
   ctx.font = "11px system-ui";
@@ -630,7 +615,7 @@ function paint() {
     for (let p = m.pulse; p < m.pulse + m.len - 0.5; p += MEASURE / m.sig[1]) {
       const y = pulseToY(p);
       if (y < -2 || y > H + 2) continue;
-      ctx.fillStyle = p === m.pulse ? "#ffff00" : "#6b6b6b";
+      ctx.fillStyle = p === m.pulse ? "#ffff00" : "#606060";
       ctx.fillRect(left, Math.round(y), laneW * 4, 1);
     }
     const y = pulseToY(m.pulse);
@@ -646,10 +631,24 @@ function paint() {
       }
     }
   }
-  // lane separators
-  ctx.fillStyle = "#6b6b6b";
-  for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(left + laneW * i), 0, 1, H);
+  // long notes are added onto the lines and onto each other (KSE PNG: 3f613f + 606060 = 9fc19f)
   ctx.globalCompositeOperation = "lighter";
+  const longs = (kind, i, n) => {
+    const y0 = pulseToY(n.y);
+    const y1 = pulseToY(n.y + n.l);
+    if (y0 < -20 || y1 > H + 20) return;
+    if (kind === "fx") {
+      // the effect can change inside a long note: each part takes the colour of the effect set at its start
+      for (const [a, b, row] of fxLongParts(i, n)) {
+        const ya = pulseToY(a);
+        const yb = pulseToY(b);
+        stretch(["lnote", 0, row, 19, 1], left + i * laneW * 2 + 1, yb, laneW * 2 - 1, ya - yb);
+      }
+    }
+    else stretch(SKIN.btLong, Math.round(left + i * laneW) + 1, y1, Math.round(left + (i + 1) * laneW) - Math.round(left + i * laneW) - 1, y0 - y1);
+  };
+  for (const kind of ["fx", "bt"])
+    if (shown(kind === "fx" ? "longFx" : "longBt")) doc.notes[kind].forEach((lane, i) => lane.forEach((n) => n.l > 0 && longs(kind, i, n)));
   // 회전 이펙트 / 화면 정지 as K-Shoot Editor: imgs/editor/spin.gif (spin · half_spin · swing columns) and
   // stop.gif stretched over the event, added like the other layers (two overlapping swings double up)
   if (shown("spin"))
@@ -682,6 +681,9 @@ function paint() {
   // draw order as in K-Shoot Editor: long notes, then LASERs (see-through), then chips on top,
   // so a LASER is never hidden by a long note and a chip is never hidden by a LASER
   const CHIP = 7;
+  const seAt = [new Set(), new Set()];
+  for (const lanes of Object.values(camGet("fx_se", false) ?? {}))
+    [0, 1].forEach((i) => (lanes?.[i] ?? []).forEach((e) => seAt[i].add(Array.isArray(e) ? e[0] : e)));
   const chips = (kind, i, n) => {
     const y0 = pulseToY(n.y);
     if (y0 < -20 || y0 > H + 20) return;
@@ -692,7 +694,7 @@ function paint() {
     const x1 = Math.round(left + (i + 1) * laneW * (kind === "fx" ? 2 : 1));
     const w = x1 - x0;
     const h = Math.max(2, Math.round((w * sh) / sw));
-    stretch(kind === "fx" ? SKIN.fxChip : SKIN.btChip, x0, Math.round(y0) - h, w, h);
+    stretch(kind === "fx" ? (seAt[i].has(n.y) ? SKIN.fxChipSe : SKIN.fxChip) : SKIN.btChip, x0, Math.round(y0) - h, w, h);
   };
   paintLasers();
   for (const kind of ["fx", "bt"])
@@ -1085,16 +1087,19 @@ function strokeKnob(k, pts) {
     const ya = pulseToY(a.y);
     const yb = pulseToY(b.y);
     if (a.y === b.y) {
+      // overlap the piece before with the bar, or a fractional pixel ratio shows a gap
+      if (run) kctx.fillRect(xa - hw, ya - 1, hw * 2, 1.5);
       flush();
       kctx.fillRect(Math.min(xa, xb) - hw, ya - barH, Math.abs(xb - xa) + hw * 2, barH);
       lift = barH;
       continue;
     }
-    // starts 2px inside the 직각 bar so the two pieces overlap instead of just touching
-    const y0 = Math.max(yb, ya - Math.max(0, lift - 2));
+    // a straight one starts 2px inside the 직각 bar so the pieces overlap; a curve starts at the point itself (KSE)
+    const bent = a.curve && a.curve[0] !== a.curve[1];
+    const y0 = bent ? ya : Math.max(yb, ya - Math.max(0, lift - 2));
     lift = 0;
     run ??= [[xa, y0]];
-    if (a.curve && a.curve[0] !== a.curve[1]) {
+    if (bent) {
       const [ca, cb] = a.curve;
       const cy = y0 + (yb - y0) * ca;
       const cx = xa + (xb - xa) * cb;
@@ -3442,7 +3447,7 @@ function camAt(key, pulse) {
 // Values written on the chart as K-Shoot Editor shows them with every layer on (measured from its screen):
 // a 1px line from 0.88 lane left of the lanes to 0.88 lane right of them, and the value just above the line, starting at the line's left end. Several at one height stack upwards.
 // colours: exact from KSE PNG captures (time_sig still from a JPEG capture)
-const KSE_TAG = { comment: "#dcb48c", speed: "#c88cff", tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", rotation_deg: "#50c8b4", bpm: "#64a0ff", bpm_line: "#ff4000", time_sig: "#96f03c" };
+const KSE_TAG = { comment: "#dcb48c", speed: "#c88cff", tilt: "#00b43c", zoom_top: "#5064f0", zoom_bottom: "#f06450", slam_vol: "#ff3c50", ae_laser: "#3cc8c8", gain: "#3cc8c8", param: "#e1ff59", zoom_side: "#78f064", center_split: "#64c8f0", rotation_deg: "#50c8b4", bpm: "#64a0ff", time_sig: "#96f03c" };
 const TILT_WORD = { zero: "ZERO", normal: "NORMAL", bigger: "BIGGER", biggest: "BIGGEST", keep_normal: "KEEP(NOR)", keep_bigger: "KEEP(ER)", keep_biggest: "KEEP(EST)" };
 const LASER_AE_SHORT = { peaking_filter: "PEAK", high_pass_filter: "HPF", low_pass_filter: "LPF", bitcrusher: "BITC" };
 function paintKseValues(left, right, laneW) {
@@ -3485,7 +3490,7 @@ function paintKseValues(left, right, laneW) {
         for (const [param, list] of Object.entries(params)) for (const [y, v] of list) tags.push([y, "param", `${tag}:${name}:${param}=${v}`]);
   if (shown("comment")) for (const [y, text] of camGet("comment", false) ?? []) tags.push([y, "comment", String(text)]);
   if (shown("speed") && Array.isArray(doc.obj.beat?.scroll_speed))
-    for (const [y, v] of doc.obj.beat.scroll_speed) tags.push([y, "speed", `x${two(v, num)}`, true]);
+    for (const [y, v] of doc.obj.beat.scroll_speed) tags.push([y, "speed", `x${two(v, (x) => String(Math.round(x * 100) / 100))}`, true]);
   if (!tags.length) return;
   // KSE draws these in a proportional sans font, about 1.1-1.25 lane high (measured at two zooms)
   const size = Math.max(7, laneW * 1.15);
@@ -3496,7 +3501,8 @@ function paintKseValues(left, right, laneW) {
   ctx.textBaseline = "bottom";
   // stacks upward from the line, as KSE at a chart start: left column LASER 이펙트, 강도, 직각음 볼륨, B, T, 기울기 …;
   // right column (right-aligned) BPM, then 박자 above it
-  const bpmLines = [];
+  const lines = new Map(); // one line per place: BPM over 박자 over the rest (KSE)
+  const texts = [];
   const stack = new Map();
   const order = ["param", "ae_laser", "gain", "slam_vol", "zoom_bottom", "zoom_top", "zoom_side", "center_split", "rotation_deg", "tilt", "comment", "bpm", "time_sig", "speed"];
   // graph mode (KSE): the graphed values go to the bottom of the stack, the chosen one first
@@ -3513,18 +3519,22 @@ function paintKseValues(left, right, laneW) {
     const sk = `${sy}${right ? "r" : "l"}`;
     const k = stack.get(sk) ?? 0;
     stack.set(sk, k + 1);
-    if (kind === "bpm") bpmLines.push(sy);
-    else if (k === 0 && (!right || kind === "speed")) {
-      ctx.fillStyle = KSE_TAG[kind];
-      ctx.fillRect(x0, sy, x1 - x0, 1);
-    }
+    const pri = kind === "bpm" ? 0 : kind === "time_sig" ? 1 : 2;
+    if (!lines.has(sy) || pri < lines.get(sy).pri) lines.set(sy, { pri, kind });
+    texts.push([text, kind, right, sy - k * size]);
+  }
+  for (const [sy, { kind }] of lines) {
+    ctx.fillStyle = KSE_TAG[kind];
+    ctx.fillRect(x0, sy, x1 - x0, 1);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter"; // the texts are added, the lines are not
+  for (const [text, kind, right, ty] of texts) {
     ctx.fillStyle = KSE_TAG[kind];
     ctx.textAlign = right ? "right" : "left";
-    ctx.fillText(text, right ? x1 : x0, sy - k * size, kind === "param" ? x1 - x0 : undefined);
+    ctx.fillText(text, right ? x1 : x0, ty, kind === "param" ? x1 - x0 : undefined);
   }
-  // the BPM line lies over the others (KSE: the orange-red line under "PEAK … 178")
-  ctx.fillStyle = KSE_TAG.bpm_line;
-  for (const sy of bpmLines) ctx.fillRect(x0, sy, x1 - x0, 1);
+  ctx.restore();
   ctx.textAlign = "left";
 }
 
