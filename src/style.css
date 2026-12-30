@@ -1,0 +1,918 @@
+:root {
+  --bg: #0b0d12;
+  --panel: #151922;
+  --line: #262c38;
+  --fg: #e9edf5;
+  --muted: #8a93a6;
+  --accent: #4fb3ff;
+  --fx: #ff9a3c;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.4 system-ui, "Noto Sans KR", sans-serif;
+  overscroll-behavior: none;
+}
+.hidden {
+  display: none !important;
+}
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: max(24px, env(safe-area-inset-top)) 20px 24px;
+  overflow-y: auto;
+}
+h1 {
+  font-size: 22px;
+  margin: 24px 0 16px;
+}
+h2 {
+  font-size: 18px;
+  margin: 8px 0;
+}
+button,
+.big {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 16px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  font-size: 16px;
+  position: relative;
+  text-align: center;
+}
+.primary {
+  background: var(--accent);
+  color: #001221;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.ghost {
+  background: transparent;
+}
+.file input,
+.file-field input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.field > span:first-child {
+  width: 104px;
+  flex: none;
+  color: var(--muted);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  padding: 10px 0;
+  outline: none;
+}
+.field .value {
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seg {
+  display: flex;
+  gap: 6px;
+}
+.seg button {
+  min-height: 40px;
+  padding: 0 12px;
+}
+.seg button.on,
+.tool.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.row button {
+  flex: 1;
+}
+
+/* editor */
+/* Chart and tools never overlap: quick buttons | chart, then a fixed-height tool slot (the
+   LASER / select / tool bars appear in it, so the chart never changes size), then the toolbar. */
+#editor {
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  gap: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--slot-h) auto;
+  --slot-h: 99px; /* the tallest bar: .sbar, 2 rows of 40px */
+}
+#editor > .toolbar {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+#editor::after {
+  /* the tool slot's own background while no bar is shown */
+  content: "";
+  grid-column: 1 / -1;
+  grid-row: 2;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+#chartBox {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+/* laid over its box: as a grid item itself, Safari let the canvas grow over the tools */
+#chart {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.tool {
+  min-height: 52px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tool[data-tool="fx"].on {
+  background: var(--fx);
+  color: #2a1400;
+}
+.tool.icon {
+  font-size: 22px;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+  z-index: 5;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  z-index: 6;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.home-top h1 {
+  flex: 1;
+  font-size: 20px;
+  white-space: nowrap;
+}
+#turnBtn,
+#langBtn {
+  min-height: 40px;
+  padding: 0 4px 0 8px;
+  max-width: 100px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: auto;
+}
+#turnBtn option,
+#langBtn option {
+  background: var(--panel);
+  color: var(--fg);
+}
+/* recent files: quiet rows at the foot of the page, apart from the menu */
+#resumeBox {
+  margin-top: auto;
+  padding-top: 24px;
+}
+#resumeBox h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.recent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+  text-align: left;
+}
+.recent span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent.more,
+.recent span + span {
+  color: var(--muted);
+}
+.recent span:nth-child(2) {
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* server storage */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.card h3 {
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.card .row {
+  margin-top: 0;
+}
+
+/* knobs */
+.tool.kl.on {
+  background: #3fb7ff;
+  color: #001a2a;
+}
+.tool.kr.on {
+  background: #ff4fa3;
+  color: #2a0016;
+}
+/* extra bars float over the bottom of the chart, so the chart never changes size or moves */
+.kbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(20, 24, 32, 0.92);
+  border-top: 1px solid var(--line);
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-self: end;
+  z-index: 1;
+}
+.kbar button {
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+}
+.kbar button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.kbar button:disabled {
+  opacity: 0.4;
+}
+
+/* editor skin icons (imgs/editor: targets.gif, tools.gif, toolbar.gif; 16px cells drawn 2x) */
+.ico {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  max-width: 100%;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.ico.t0 { background-image: url(../skin/targets.gif); background-size: 480px 32px; background-position: 0 0; }
+.ico.t14 { background-image: url(../skin/targets.gif); background-size: 480px 32px; background-position: -448px 0; }
+.ico.t1, .ico.t3, .ico.t5, .ico.t6 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
+.ico.t1 { background-position: -32px 0; }
+.ico.t3 { background-position: -96px 0; }
+.ico.t5 { background-position: -160px 0; }
+.ico.t6 { background-position: -192px 0; }
+.ico.e0 { background-image: url(../skin/tools.gif); background-size: 96px 32px; background-position: 0 0; }
+.ico.e2 { background-image: url(../skin/tools.gif); background-size: 96px 32px; background-position: -64px 0; }
+.ico.w0 { background-image: url(../skin/toolbar.gif); background-size: 224px 32px; background-position: 0 0; }
+.tool.on, .tool.kl.on, .tool.kr.on, .tool[data-tool="fx"].on {
+  background: #3a4252;
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+
+.sbar button {
+  font-size: 13px;
+}
+.tbar {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+}
+.tbar span {
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tbar button {
+  padding: 0 16px;
+}
+
+/* 테스트 플레이 */
+#game {
+  padding: 0;
+  gap: 0;
+  background: #000;
+  overflow: hidden;
+}
+#gameCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+}
+.gamebar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 6px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--panel);
+}
+.tbar select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 8px;
+}
+
+/* menu sheet: two columns, scrollable */
+.sheet.menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+.sheet.menu h3 {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sheet.menu button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.sheet.menu button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.sheet.menu #previewBtn,
+.sheet.menu #menuClose {
+  grid-column: 1 / -1;
+}
+.sbar {
+  /* 6 named buttons a row; the second row: 공백 삽입 · 선택 범위 삭제 · 속성 + four arrows */
+  grid-template-columns: repeat(18, 1fr);
+}
+.sbar button {
+  grid-column: span 3;
+}
+.sbar #sProp {
+  grid-column: span 4;
+}
+.sbar #sUp, .sbar #sDown, .sbar #sLeft, .sbar #sRight {
+  grid-column: span 2;
+}
+.sbar button {
+  font-size: 12px;
+}
+
+/* 레이어 (K-Shoot Editor layer panel): 체크 | 그림 | 이름 */
+.sheet.layers {
+  max-height: 80vh;
+}
+.lyhead {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lylist {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.lyrow {
+  display: grid;
+  grid-template-columns: 44px 32px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 4px;
+}
+.lyrow.sel {
+  background: #0078d7;
+}
+.lyrow input {
+  width: 22px;
+  height: 22px;
+  margin: 0 auto;
+}
+.lyrow .ico {
+  background-image: url(../skin/targets.gif);
+  background-size: 480px 32px;
+}
+
+/* 오디오 이펙트 정의 */
+.sheet.aedef {
+  max-height: 92vh;
+  overflow-y: auto;
+  z-index: 20;
+}
+.sheet.aedef h3 {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.adtop {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 6px;
+}
+.adtop button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.adlist {
+  max-height: 26vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.adlist div {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.adlist div.sel {
+  background: #0078d7;
+  color: #fff;
+}
+.adbtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.adform {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.adparams {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.adparams input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+.aedef input:not([type]), .aedef select, .aedef textarea {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.aedef input:disabled, .aedef select:disabled {
+  opacity: 0.5;
+}
+#adTextArea {
+  min-height: 50vh;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre;
+}
+.adparams input:not([type]), .adform input, .adform select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.lyrow.st {
+  grid-template-columns: 44px 1fr;
+}
+#stList .stitem {
+  padding-left: 24px;
+}
+#stList .sthead {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+#stList h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* quick buttons on the left edge of the chart */
+.qbar {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  padding: 4px 0 4px 3px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qbar button {
+  min-height: 0;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  line-height: 1.1;
+  background: rgba(20, 24, 32, 0.85);
+  border: 1px solid #2a3040;
+  border-radius: 6px;
+  color: var(--fg);
+}
+.qbar .ico {
+  width: 32px;
+  height: 32px;
+}
+.ico.qw3, .ico.qw4, .ico.qw6 { background-image: url(../skin/toolbar.gif); background-size: 224px 32px; }
+.ico.qw3 { background-position: -96px 0; }
+.ico.qw4 { background-position: -128px 0; }
+.ico.qw6 { background-position: -192px 0; }
+.ico.qt0, .ico.qt3, .ico.qt7, .ico.qt8, .ico.qt11, .ico.qt14 { background-image: url(../skin/targets.gif); background-size: 480px 32px; }
+.ico.qt0 { background-position: 0 0; }
+.ico.qt3 { background-position: -96px 0; }
+.ico.qt7 { background-position: -224px 0; }
+.ico.qt8 { background-position: -256px 0; }
+.ico.qt11 { background-position: -352px 0; }
+.ico.qt14 { background-position: -448px 0; }
+
+.dltap {
+  height: 40vh;
+  font-size: 28px;
+}
+
+/* 속성 (K-Shoot Editor property panel) */
+.pparams {
+  display: grid;
+  grid-template-columns: 1fr 1fr 36px;
+  gap: 6px 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.pparams .hd {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.pparams select, .pparams input {
+  width: 100%;
+}
+.pcurve {
+  display: block;
+  margin: 8px auto;
+  width: 180px;
+  height: 180px;
+  touch-action: none;
+}
+
+/* 카메라 점 창 */
+.cdtilt {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.cdhint {
+  margin: 4px 0;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.cdchk {
+  display: block;
+  margin: 8px 0 4px;
+}
+
+/* position bar on the right edge of the chart: drag the thumb to jump (bottom = start, as the chart scrolls up) */
+#posbar {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  position: relative;
+  width: 16px;
+  height: 100%;
+  pointer-events: none;
+}
+#posbar::before {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+#posThumb {
+  position: absolute;
+  right: 0;
+  width: 14px;
+  height: 44px;
+  border-radius: 7px;
+  background: rgba(160, 170, 190, 0.55);
+  pointer-events: auto;
+  touch-action: none;
+}
+#posLabel {
+  position: absolute;
+  right: 20px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(20, 24, 32, 0.9);
+  color: var(--fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+#simBody textarea {
+  grid-column: 1 / -1;
+  min-height: 90px;
+  resize: vertical;
+}
+.simsnd {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 6px;
+}
+
+/* PC 연결 */
+.dim {
+  color: var(--muted);
+  margin: 4px 0;
+}
+.big.pick {
+  border-color: var(--accent);
+}
+.big.song {
+  border-color: var(--accent);
+  overflow-wrap: anywhere;
+}
+#pcBody .big {
+  flex: none;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+#pcBody .up {
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+.find {
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.card .row button {
+  flex: 1 0 auto;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+/* 줄 수 */
+.colslist {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.colslist button {
+  padding: 0;
+  font-size: 17px;
+}
+.colslist button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+#colsBtn {
+  display: none;
+}
+/* phone turned on its side: quick buttons | chart, full height | tools with the tool slot under them */
+@media (orientation: landscape) and (max-height: 619px) {
+  #editor {
+    grid-template-columns: 42px minmax(0, 1fr) 132px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #editor > .toolbar {
+    grid-column: 3;
+    grid-row: 1;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .toolbar .tool {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+  #colsBtn {
+    display: block;
+    grid-column: span 2;
+  }
+  #editor::after {
+    grid-column: 3;
+    grid-row: 2;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  #chartBox,
+  #qbar,
+  #posbar {
+    grid-row: 1 / -1;
+  }
+  #editor > .kbar {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: stretch;
+    align-content: start;
+    grid-auto-rows: minmax(0, 40px);
+    gap: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    z-index: 1;
+  }
+  #editor > .tbar {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+  .tbar select {
+    width: 100%;
+  }
+  #editor > .sbar {
+    grid-template-columns: repeat(12, 1fr);
+  }
+  .sbar button {
+    grid-column: span 4;
+    min-height: 32px;
+    font-size: 11px;
+    line-height: 1.1;
+    word-break: keep-all;
+  }
+  .sbar #sProp {
+    grid-column: span 4;
+  }
+  .sbar #sUp, .sbar #sDown, .sbar #sLeft, .sbar #sRight {
+    grid-column: span 3;
+  }
+  .sheet {
+    left: auto;
+    width: min(560px, 100%);
+    max-height: 100vh;
+    overflow-y: auto;
+    border-radius: 16px 0 0 0;
+  }
+  .sheet.menu {
+    grid-template-columns: repeat(3, 1fr);
+    max-height: 100vh;
+  }
+  .screen:not(#editor, #game) {
+    padding: 16px max(20px, 12vw) 16px;
+  }
+  h1 {
+    margin: 4px 0;
+  }
+  /* turned: the menu on the left, recent files beside it */
+  .screen#home {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+    padding: 16px max(24px, env(safe-area-inset-right)) 16px max(24px, env(safe-area-inset-left));
+  }
+  #home:has(#resumeBox:not(.hidden)) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+  }
+  .home-top {
+    grid-column: 1 / -1;
+  }
+  #home > .big {
+    grid-column: 1;
+  }
+  #resumeBox {
+    grid-area: 2 / 2 / span 5;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .toast {
+    bottom: 20px;
+  }
+}
+
+/* iPhone web app */
+.addhome {
+  margin: 0;
+  color: var(--accent);
+  font-size: 14px;
+}
+.sharego {
+  position: fixed;
+  inset: auto 20px calc(24px + env(safe-area-inset-bottom));
+  z-index: 50;
+}
+@media (orientation: landscape) and (max-height: 619px) {
+  .addhome {
+    grid-column: 1 / -1;
+  }
+  #home:has(.addhome) #resumeBox {
+    grid-area: 3 / 2 / span 5;
+  }
+}
